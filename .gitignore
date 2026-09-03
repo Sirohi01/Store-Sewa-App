@@ -1,0 +1,10 @@
+.dart_tool/
+.packages
+build/
+*.g.dart
+.idea/
+.vscode/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
