@@ -104,8 +104,7 @@ class ImportReport {
   void recordFailure(int lineNumber, String reason) =>
       failures.add('Line $lineNumber: $reason');
 
-  String get summary =>
-      '$imported imported, $skipped skipped, $failed failed';
+  String get summary => '$imported imported, $skipped skipped, $failed failed';
 }
 
 /// A product row as it appears in a CSV file.
@@ -182,8 +181,10 @@ class ProductCsvParser {
       }
 
       if (cells.length < 5) {
-        report.recordFailure(line,
-            'expected at least 5 columns, found ${cells.length}',);
+        report.recordFailure(
+          line,
+          'expected at least 5 columns, found ${cells.length}',
+        );
         continue;
       }
 
@@ -227,8 +228,7 @@ class ProductCsvParser {
               .toList(),
           sellingPrice: price,
           unitId: unitId,
-          purchasePrice:
-              cells.length > 5 ? Dec.tryParse(cells[5]) : null,
+          purchasePrice: cells.length > 5 ? Dec.tryParse(cells[5]) : null,
           barcode: cells.length > 6 && cells[6].trim().isNotEmpty
               ? cells[6].trim()
               : null,

@@ -65,8 +65,7 @@ class BackupManifest {
         createdAt: DateTime.parse(require('createdAt')! as String),
         shopName: (raw['shopName'] as String?) ?? '',
         rowCounts: {
-          for (final entry
-              in ((raw['rowCounts'] as Map?) ?? const {}).entries)
+          for (final entry in ((raw['rowCounts'] as Map?) ?? const {}).entries)
             entry.key.toString(): (entry.value as num).toInt(),
         },
         databaseSha256: require('databaseSha256')! as String,
@@ -76,7 +75,8 @@ class BackupManifest {
       rethrow;
     } catch (_) {
       throw const BackupValidationException(
-          'The manifest is damaged or from an unsupported version.',);
+        'The manifest is damaged or from an unsupported version.',
+      );
     }
   }
 
@@ -120,8 +120,7 @@ class BackupManifest {
     }
   }
 
-  int get totalRows =>
-      rowCounts.values.fold(0, (sum, count) => sum + count);
+  int get totalRows => rowCounts.values.fold(0, (sum, count) => sum + count);
 }
 
 class BackupValidationException implements Exception {

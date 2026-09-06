@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
@@ -46,6 +47,7 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     final engine = ref.watch(calculatorEngineProvider);
     final rounding = ref.watch(settingsProvider).rounding;
 
@@ -71,9 +73,10 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
           resultBase = r.roundedQuantity * r.displayUnit.factor;
           resultAmount = inputValue;
           if (!r.isExact) {
-            detail = 'Exact ${Dec.trim(r.exactQuantity)} ${r.displayUnit.code}'
+            detail =
+                '${s.exact} ${Dec.trim(r.exactQuantity)} ${r.displayUnit.code}'
                 '  ·  ${Dec.trim(r.roundedQuantity)} ${r.displayUnit.code} '
-                'is worth ₹${Dec.moneyString(r.priceOfRounded)}';
+                '${s.pick('की कीमत है', 'is worth')} ₹${Dec.moneyString(r.priceOfRounded)}';
           }
         } else {
           final r = engine.priceForQuantity(
@@ -86,8 +89,8 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
           resultBase = inputValue * _inputUnit.factor;
           resultAmount = r.roundedPrice;
           if (!r.isExact) {
-            detail = 'Exact ₹${Dec.moneyString(r.exactPrice)}'
-                '  ·  difference ₹${Dec.moneyString(r.difference)}';
+            detail = '${s.exact} ₹${Dec.moneyString(r.exactPrice)}'
+                '  ·  ${s.difference.toLowerCase()} ₹${Dec.moneyString(r.difference)}';
           }
         }
       } on CalculationException catch (e) {
@@ -100,7 +103,7 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
     final canAdd = resultBase != null && resultAmount != null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Quick calculator')),
+      appBar: AppBar(title: Text(s.quickCalculator)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -116,8 +119,8 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Rate',
+                    decoration: InputDecoration(
+                      labelText: s.rate,
                       prefixText: '₹ ',
                     ),
                   ),
@@ -126,7 +129,7 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
                 Expanded(
                   flex: 2,
                   child: _UnitPicker(
-                    label: 'per',
+                    label: s.per,
                     unit: _rateUnit,
                     onPicked: (u) => setState(() {
                       _rateUnitId = u.id;
@@ -140,14 +143,14 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             SegmentedButton<_Direction>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: _Direction.amountToQuantity,
-                  label: const Text('₹ → qty'),
+                  label: Text(s.pick('₹ → मात्रा', '₹ → qty')),
                 ),
                 ButtonSegment(
                   value: _Direction.quantityToAmount,
-                  label: const Text('qty → ₹'),
+                  label: Text(s.pick('मात्रा → ₹', 'qty → ₹')),
                 ),
               ],
               selected: {_direction},
@@ -170,8 +173,8 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       labelText: _direction == _Direction.amountToQuantity
-                          ? 'Customer wants'
-                          : 'Quantity',
+                          ? s.customerWants
+                          : s.quantity,
                       prefixText: _direction == _Direction.amountToQuantity
                           ? '₹ '
                           : null,
@@ -183,7 +186,7 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
                   Expanded(
                     flex: 2,
                     child: _UnitPicker(
-                      label: 'unit',
+                      label: s.unit,
                       unit: _inputUnit,
                       dimension: _rateUnit.dimension,
                       onPicked: (u) => setState(() => _inputUnitId = u.id),
@@ -232,8 +235,8 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
                   else ...[
                     Text(
                       _direction == _Direction.amountToQuantity
-                          ? 'GIVE'
-                          : 'CHARGE',
+                          ? s.give
+                          : s.charge,
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -263,11 +266,11 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
               onPressed:
                   canAdd ? () => _addToBill(resultBase!, resultAmount!) : null,
               icon: const Icon(Icons.add_shopping_cart_outlined),
-              label: const Text('Add to bill'),
+              label: Text(s.addToBill),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Adds a one-off item. Nothing is saved to your product list.',
+              s.addToBillOneOffHint,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
@@ -278,31 +281,32 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
   }
 
   Future<void> _addToBill(Decimal baseQuantity, Decimal amount) async {
+    final s = context.s;
     _nameController.text = '';
 
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Name this item'),
+        title: Text(s.nameThisItem),
         content: TextField(
           controller: _nameController,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'e.g. Loose sugar'),
+          decoration: InputDecoration(hintText: s.egLooseSugar),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(
               ctx,
               _nameController.text.trim().isEmpty
-                  ? 'Item'
+                  ? s.item
                   : _nameController.text.trim(),
             ),
-            child: const Text('Add'),
+            child: Text(s.add),
           ),
         ],
       ),
@@ -321,7 +325,7 @@ class _QuickCalculatorScreenState extends ConsumerState<QuickCalculatorScreen> {
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$name added to the bill.')),
+      SnackBar(content: Text(s.itemAddedToBill(name))),
     );
   }
 }
@@ -367,6 +371,7 @@ class _UnitPicker extends ConsumerWidget {
   }
 
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
+    final s = context.s;
     final registry = ref.read(unitRegistryProvider);
     var showing = dimension ?? unit.dimension;
 
@@ -381,22 +386,22 @@ class _UnitPicker extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: SegmentedButton<UnitDimension>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: UnitDimension.weight,
-                        label: const Text('Wt'),
+                        label: Text(s.pick('वज़न', 'Wt')),
                       ),
                       ButtonSegment(
                         value: UnitDimension.volume,
-                        label: const Text('Vol'),
+                        label: Text(s.pick('आयतन', 'Vol')),
                       ),
                       ButtonSegment(
                         value: UnitDimension.count,
-                        label: const Text('Count'),
+                        label: Text(s.pick('गिनती', 'Count')),
                       ),
                       ButtonSegment(
                         value: UnitDimension.length,
-                        label: const Text('Len'),
+                        label: Text(s.pick('लंबाई', 'Len')),
                       ),
                     ],
                     selected: {showing},

@@ -90,8 +90,11 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
                                   fontWeight: FontWeight.w600,
                                 ),
                       ),
-                      avatar: const Icon(Icons.edit,
-                          size: 16, color: AppColors.primary,),
+                      avatar: const Icon(
+                        Icons.edit,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
                       onPressed: _editProduct,
                       backgroundColor: context.tone.surface(AppTone.brand),
                       side: BorderSide.none,

@@ -2,38 +2,43 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
 import '../../../core/utils/decimal_x.dart';
+import '../../../core/utils/safe_dispose.dart';
 import '../../calculator/presentation/calculator_controller.dart';
 import '../../products/domain/product.dart';
 import '../data/purchase_repository.dart';
 import '../domain/purchase_service.dart';
+import '../../../core/widgets/app_widgets.dart';
 
-final purchaseRepositoryProvider = Provider<PurchaseRepository>((ref) =>
-    throw UnimplementedError(
-        'purchaseRepositoryProvider is overridden in bootstrap',),);
+final purchaseRepositoryProvider = Provider<PurchaseRepository>(
+  (ref) => throw UnimplementedError(
+    'purchaseRepositoryProvider is overridden in bootstrap',
+  ),
+);
 
 final suppliersWithDuesProvider =
     FutureProvider.autoDispose<List<SupplierWithDue>>(
   (ref) => ref.watch(purchaseRepositoryProvider).suppliersWithDues(),
 );
 
-/// Purchase history plus the entry point for a new one.
 class PurchasesScreen extends ConsumerWidget {
   const PurchasesScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
     final repo = ref.watch(purchaseRepositoryProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Purchases'),
+        title: Text(s.purchases),
         actions: [
           IconButton(
-            tooltip: 'Suppliers',
+            tooltip: s.suppliers,
             icon: const Icon(Icons.local_shipping_outlined),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const SuppliersScreen()),
@@ -50,7 +55,7 @@ class PurchasesScreen extends ConsumerWidget {
           if (saved ?? false) ref.invalidate(suppliersWithDuesProvider);
         },
         icon: const Icon(Icons.add),
-        label: const Text('Purchase'),
+        label: Text(s.purchase),
       ),
       body: SafeArea(
         child: StreamBuilder(
@@ -61,25 +66,19 @@ class PurchasesScreen extends ConsumerWidget {
             }
             final purchases = snapshot.data!;
             if (purchases.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.inventory_outlined,
-                          size: 56, color: context.tone.faint,),
-                      const SizedBox(height: AppSpacing.lg),
-                      const Text('No purchases recorded yet.'),
-                    ],
-                  ),
-                ),
+              return AppEmptyState(
+                icon: Icons.inventory_outlined,
+                title: s.noPurchasesYet,
               );
             }
 
             return ListView.separated(
               padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 96,),
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                96,
+              ),
               itemCount: purchases.length,
               separatorBuilder: (_, __) =>
                   const SizedBox(height: AppSpacing.sm),
@@ -87,14 +86,16 @@ class PurchasesScreen extends ConsumerWidget {
                 final p = purchases[i];
                 final outstanding = p.total - p.amountPaid;
 
-                return Card(
+                return AppCard(
+                  padding: EdgeInsets.zero,
                   child: ListTile(
                     shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadius.md,),
-                    title: Text(p.invoiceNumber ?? 'Purchase'),
+                      borderRadius: AppRadius.md,
+                    ),
+                    title: Text(p.invoiceNumber ?? s.purchase),
                     subtitle: Text(
                       '${p.purchasedAt.day}/${p.purchasedAt.month}/${p.purchasedAt.year}'
-                      '${outstanding > Decimal.zero ? '  ·  ₹${Dec.moneyString(outstanding)} due' : '  ·  paid'}',
+                      '${outstanding > Decimal.zero ? '  ·  ${s.dueAmount(Dec.moneyString(outstanding))}' : '  ·  ${s.paidLabel}'}',
                       style: TextStyle(
                         color: outstanding > Decimal.zero
                             ? context.tone.content(AppTone.danger)
@@ -104,7 +105,9 @@ class PurchasesScreen extends ConsumerWidget {
                     trailing: Text(
                       '₹${Dec.moneyString(p.total)}',
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700,),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 );
@@ -122,56 +125,70 @@ class SuppliersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
     final async = ref.watch(suppliersWithDuesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Suppliers')),
+      appBar: AppBar(title: Text(s.suppliers)),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab_supplier',
         onPressed: () => _addSupplier(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('Supplier'),
+        label: Text(s.supplier),
       ),
       body: SafeArea(
         child: async.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) =>
-              const Center(child: const Text('Could not load suppliers.')),
+          error: (_, __) => Center(child: Text(s.couldNotLoadSuppliers)),
           data: (suppliers) {
             if (suppliers.isEmpty) {
-              return const Center(
+              return Center(
                 child: Padding(
-                  padding: EdgeInsets.all(AppSpacing.xl),
-                  child: const Text('No suppliers yet.'),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Text(s.noSuppliersYet),
                 ),
               );
             }
 
             return ListView.separated(
               padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 96,),
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                96,
+              ),
               itemCount: suppliers.length,
               separatorBuilder: (_, __) =>
                   const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, i) {
                 final entry = suppliers[i];
-                return Card(
+                return AppCard(
+                  padding: EdgeInsets.zero,
                   child: ListTile(
                     shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadius.md,),
+                      borderRadius: AppRadius.md,
+                    ),
                     title: Text(entry.supplier.name),
-                    subtitle: Text(entry.supplier.company ??
-                        entry.supplier.phone ??
-                        '',),
+                    subtitle: Text(
+                      entry.supplier.company ?? entry.supplier.phone ?? '',
+                    ),
                     trailing: entry.owes
                         ? Text(
-                            '₹${Dec.moneyString(entry.due)} due',
+                            s.dueAmount(Dec.moneyString(entry.due)),
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               color: context.tone.content(AppTone.danger),
                             ),
                           )
-                        : const Text('Settled'),
+                        : Text(s.settled),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SupplierLedgerScreen(
+                          supplierId: entry.supplier.id,
+                          supplierName: entry.supplier.name,
+                        ),
+                      ),
+                    ),
                   ),
                 );
               },
@@ -183,6 +200,7 @@ class SuppliersScreen extends ConsumerWidget {
   }
 
   Future<void> _addSupplier(BuildContext context, WidgetRef ref) async {
+    final s = context.s;
     final name = TextEditingController();
     final phone = TextEditingController();
     final company = TextEditingController();
@@ -198,26 +216,27 @@ class SuppliersScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('New supplier').textTheme.titleLarge,),
+              Text(
+                s.newSupplier,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: AppSpacing.lg),
               TextField(
                 controller: name,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: InputDecoration(labelText: s.name),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: company,
-                decoration:
-                    const InputDecoration(labelText: 'Company (optional)'),
+                decoration: InputDecoration(labelText: s.companyOptional),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
-                decoration:
-                    const InputDecoration(labelText: 'Phone (optional)'),
+                decoration: InputDecoration(labelText: s.phoneOptional),
               ),
               const SizedBox(height: AppSpacing.xl),
               FilledButton(
@@ -226,12 +245,11 @@ class SuppliersScreen extends ConsumerWidget {
                   await ref.read(purchaseRepositoryProvider).saveSupplier(
                         name: name.text,
                         phone: phone.text.isEmpty ? null : phone.text,
-                        company:
-                            company.text.isEmpty ? null : company.text,
+                        company: company.text.isEmpty ? null : company.text,
                       );
                   if (ctx.mounted) Navigator.pop(ctx, true);
                 },
-                child: const Text('Save'),
+                child: Text(s.save),
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
@@ -240,9 +258,7 @@ class SuppliersScreen extends ConsumerWidget {
       ),
     );
 
-    name.dispose();
-    phone.dispose();
-    company.dispose();
+    disposeAfterClose([name, phone, company]);
     if (saved ?? false) ref.invalidate(suppliersWithDuesProvider);
   }
 }
@@ -275,13 +291,14 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     final totals = _service.totals(
       lines: _lines,
       amountPaid: Dec.tryParse(_paid.text) ?? Decimal.zero,
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('New purchase')),
+      appBar: AppBar(title: Text(s.newPurchase)),
       body: SafeArea(
         child: Column(
           children: [
@@ -289,11 +306,12 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 children: [
-                  Card(
+                  AppCard(
+                    padding: EdgeInsets.zero,
                     child: ListTile(
                       leading: const Icon(Icons.local_shipping_outlined),
-                      title: Text(_supplierName ?? 'Choose a supplier'),
-                      subtitle: const Text('Optional'),
+                      title: Text(_supplierName ?? s.chooseASupplier),
+                      subtitle: Text(s.optional),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: _pickSupplier,
                     ),
@@ -301,36 +319,39 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                   const SizedBox(height: AppSpacing.md),
                   TextField(
                     controller: _invoice,
-                    decoration: const InputDecoration(
-                        labelText: 'Invoice number (optional)',),
+                    decoration: InputDecoration(
+                      labelText: s.invoiceNumberOptional,
+                    ),
                   ),
-
                   const SizedBox(height: AppSpacing.xl),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Items').textTheme.labelLarge,),
+                      Text(
+                        s.itemsLabel,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
                       TextButton.icon(
                         onPressed: _addLine,
                         icon: const Icon(Icons.add),
-                        label: const Text('Add item'),
+                        label: Text(s.addItem),
                       ),
                     ],
                   ),
-
                   if (_lines.isEmpty)
-                    const Card(
+                    AppCard(
+                      padding: EdgeInsets.zero,
                       child: ListTile(
-                        title: const Text('No items yet'),
-                        subtitle: const Text('Add what you bought.'),
+                        title: Text(s.noItemsYet),
+                        subtitle: Text(s.addWhatYouBought),
                       ),
                     )
                   else
                     for (var i = 0; i < _lines.length; i++)
                       Padding(
-                        padding:
-                            const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: Card(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: AppCard(
+                          padding: EdgeInsets.zero,
                           child: ListTile(
                             title: Text(_lines[i].productName),
                             subtitle: Text(
@@ -344,7 +365,8 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                                 Text(
                                   '₹${Dec.moneyString(_lines[i].lineTotal)}',
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.w700,),
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.close),
@@ -356,15 +378,14 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                           ),
                         ),
                       ),
-
                   const SizedBox(height: AppSpacing.lg),
                   TextField(
                     controller: _paid,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Amount'PaidNow,
+                    decoration: InputDecoration(
+                      labelText: s.amountPaidNow,
                       prefixText: '₹ ',
                     ),
                   ),
@@ -373,67 +394,74 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                     spacing: AppSpacing.sm,
                     children: [
                       ActionChip(
-                        label: const Text('Paid in full'),
+                        label: Text(s.paidInFull),
                         onPressed: () => setState(
-                            () => _paid.text = Dec.moneyString(totals.total),),
+                          () => _paid.text = Dec.moneyString(totals.total),
+                        ),
                       ),
                       ActionChip(
-                        label: const Text('All on credit'),
+                        label: Text(s.allOnCredit),
                         onPressed: () => setState(() => _paid.text = '0'),
                       ),
                     ],
                   ),
-
                   const SizedBox(height: AppSpacing.lg),
-                  Card(
+                  AppCard(
+                    padding: EdgeInsets.zero,
                     child: SwitchListTile(
                       value: _updatePrices,
                       onChanged: (v) => setState(() => _updatePrices = v),
-                      title: const Text('Update purchase prices'),
-                      subtitle: const Text(
-                          'Records what each item cost per its selling unit',),
+                      title: Text(s.updatePurchasePrices),
+                      subtitle: Text(s.recordsWhatEachItemCost),
                     ),
                   ),
                 ],
               ),
             ),
-
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
                 color: Theme.of(context).cardTheme.color,
                 border: Border(
-                    top: BorderSide(color: Theme.of(context).dividerColor),),
+                  top: BorderSide(color: Theme.of(context).dividerColor),
+                ),
               ),
               child: Column(
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Total').textTheme.titleMedium,),
-                      const Text('₹${Dec.moneyString(totals.total)}')
-                              .textTheme
-                              .displayMedium
-                              ?.copyWith(fontSize: 30),),
+                      Text(
+                        s.total,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(
+                        '₹${Dec.moneyString(totals.total)}',
+                        style: Theme.of(context)
+                            .textTheme
+                            .displayMedium
+                            ?.copyWith(fontSize: 30),
+                      ),
                     ],
                   ),
                   if (totals.isOnCredit) ...[
                     const SizedBox(height: AppSpacing.xs),
-                    const Text('₹${Dec.moneyString(totals.outstanding)} will stay due to the supplier'),),
+                    Text(
+                      s.willStayDueToSupplier(
+                        Dec.moneyString(totals.outstanding),
+                      ),
                     ),
                   ],
                   const SizedBox(height: AppSpacing.md),
                   FilledButton(
-                    onPressed:
-                        (_saving || _lines.isEmpty) ? null : _save,
+                    onPressed: (_saving || _lines.isEmpty) ? null : _save,
                     child: _saving
                         ? const SizedBox(
                             width: 22,
                             height: 22,
-                            child:
-                                CircularProgressIndicator(strokeWidth: 2.4),
+                            child: CircularProgressIndicator(strokeWidth: 2.4),
                           )
-                        : const Text('Save purchase'),
+                        : Text(s.savePurchase),
                   ),
                 ],
               ),
@@ -445,6 +473,7 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
   }
 
   Future<void> _pickSupplier() async {
+    final s = context.s;
     final suppliers =
         await ref.read(purchaseRepositoryProvider).suppliersWithDues();
     if (!mounted) return;
@@ -453,9 +482,9 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
       context: context,
       builder: (ctx) => SafeArea(
         child: suppliers.isEmpty
-            ? const Padding(
-                padding: EdgeInsets.all(AppSpacing.xl),
-                child: const Text('No suppliers yet. Add one from the Suppliers list.'),
+            ? Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Text(s.noSuppliersAddFromList),
               )
             : ListView(
                 shrinkWrap: true,
@@ -478,10 +507,8 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
     });
   }
 
-  /// Adds a line as the invoice states it: a quantity and a total, from which
-  /// the per-unit cost is derived. Shopkeepers read invoices this way round —
-  /// "50 kg, Rs 3000" — not as a rate.
   Future<void> _addLine() async {
+    final s = context.s;
     final products = await ref.read(productRepositoryProvider).search('');
     if (!mounted) return;
 
@@ -496,7 +523,7 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
           itemCount: products.length,
           itemBuilder: (_, i) => ListTile(
             title: Text(products[i].name),
-            trailing: const Text('₹${products[i].sellingPrice}'),
+            trailing: Text('₹${products[i].sellingPrice}'),
             onTap: () => Navigator.pop(ctx, products[i]),
           ),
         ),
@@ -529,8 +556,10 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product.name,
-                      style: Theme.of(ctx).textTheme.titleLarge,),
+                  Text(
+                    product.name,
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
                   const SizedBox(height: AppSpacing.lg),
                   Row(
                     children: [
@@ -539,10 +568,11 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                           controller: quantity,
                           autofocus: true,
                           keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,),
+                            decimal: true,
+                          ),
                           onChanged: (_) => setSheetState(() {}),
                           decoration: InputDecoration(
-                            labelText: 'Quantity',
+                            labelText: s.quantity,
                             suffixText: unit.code,
                           ),
                         ),
@@ -552,10 +582,13 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                         child: TextField(
                           controller: total,
                           keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,),
+                            decimal: true,
+                          ),
                           onChanged: (_) => setSheetState(() {}),
-                          decoration: const InputDecoration(
-                              labelText: 'Total'Paid, prefixText: '₹ ',),
+                          decoration: InputDecoration(
+                            labelText: s.total,
+                            prefixText: '₹ ',
+                          ),
                         ),
                       ),
                     ],
@@ -563,7 +596,7 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                   if (perUnit != null) ...[
                     const SizedBox(height: AppSpacing.md),
                     Text(
-                      'Works out to ₹${Dec.moneyString(perUnit)} per ${unit.code}',
+                      s.worksOutTo(Dec.moneyString(perUnit), unit.code),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: context.tone.content(AppTone.brand),
@@ -575,17 +608,19 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
                     onPressed: () {
                       if (q == null || t == null || q <= Decimal.zero) return;
                       setState(() {
-                        _lines.add(PurchaseLine(
-                          productId: product.id,
-                          productName: product.name,
-                          quantity: q,
-                          unit: unit,
-                          lineTotal: t,
-                        ),);
+                        _lines.add(
+                          PurchaseLine(
+                            productId: product.id,
+                            productName: product.name,
+                            quantity: q,
+                            unit: unit,
+                            lineTotal: t,
+                          ),
+                        );
                       });
                       Navigator.pop(ctx);
                     },
-                    child: const Text('Add'),
+                    child: Text(s.add),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                 ],
@@ -596,11 +631,11 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
       ),
     );
 
-    quantity.dispose();
-    total.dispose();
+    disposeAfterClose([quantity, total]);
   }
 
   Future<void> _save() async {
+    final s = context.s;
     setState(() => _saving = true);
     try {
       await ref.read(purchaseRepositoryProvider).recordPurchase(
@@ -615,15 +650,175 @@ class _NewPurchaseScreenState extends ConsumerState<NewPurchaseScreen> {
       if (!mounted) return;
       Navigator.of(context).pop(true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: const Text('Purchase saved and stock updated.')),
+        SnackBar(content: Text(s.purchaseSavedStockUpdated)),
       );
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: const Text('Could not save. Nothing was changed.'),),
+        SnackBar(
+          content: Text(s.couldNotSave),
+        ),
       );
     }
+  }
+}
+
+final supplierLedgerProvider =
+    FutureProvider.autoDispose.family<List<SupplierLedgerEntry>, String>(
+  (ref, supplierId) =>
+      ref.watch(purchaseRepositoryProvider).supplierLedger(supplierId),
+);
+
+/// Purchases and payments for one supplier, in one timeline — the same
+/// "walk the history together" idea as the customer khata ledger.
+class SupplierLedgerScreen extends ConsumerWidget {
+  const SupplierLedgerScreen({
+    super.key,
+    required this.supplierId,
+    required this.supplierName,
+  });
+
+  final String supplierId;
+  final String supplierName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final async = ref.watch(supplierLedgerProvider(supplierId));
+
+    return Scaffold(
+      appBar: AppBar(title: Text(supplierName)),
+      body: SafeArea(
+        child: async.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, __) => Center(child: Text(s.couldNotLoadSuppliers)),
+          data: (entries) => Column(
+            children: [
+              Expanded(
+                child: entries.isEmpty
+                    ? Center(child: Text(s.noTransactionsWithSupplier))
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        itemCount: entries.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: AppSpacing.sm),
+                        itemBuilder: (context, i) {
+                          final entry = entries[i];
+                          return AppCard(
+                            padding: EdgeInsets.zero,
+                            child: ListTile(
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: AppRadius.md,
+                              ),
+                              leading: Icon(
+                                entry.isPayment
+                                    ? Icons.arrow_upward
+                                    : Icons.arrow_downward,
+                                color: entry.isPayment
+                                    ? context.tone.content(AppTone.success)
+                                    : context.tone.content(AppTone.danger),
+                              ),
+                              title: Text(
+                                entry.isPayment
+                                    ? s.paymentLabel
+                                    : (entry.invoiceNumber ?? s.invoiceLabel),
+                              ),
+                              subtitle: Text(
+                                entry.isPayment
+                                    ? '${entry.occurredAt.day}/${entry.occurredAt.month}/${entry.occurredAt.year}'
+                                        '${entry.note == null ? '' : '  ·  ${entry.note}'}'
+                                    : '${entry.occurredAt.day}/${entry.occurredAt.month}/${entry.occurredAt.year}'
+                                        '  ·  ${s.amountPaidThen} ₹${Dec.moneyString(entry.amountPaidOnInvoice ?? Decimal.zero)}',
+                              ),
+                              trailing: Text(
+                                '${entry.isPayment ? '-' : ''}₹${Dec.moneyString(entry.amount)}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: entry.isPayment
+                                      ? context.tone.content(AppTone.success)
+                                      : context.tone.content(AppTone.danger),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: FilledButton.icon(
+                  onPressed: () => _payDialog(context, ref),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: Text(s.paySupplier),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _payDialog(BuildContext context, WidgetRef ref) async {
+    final s = context.s;
+    final amount = TextEditingController();
+    final note = TextEditingController();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(s.paySupplier, style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: AppSpacing.lg),
+              TextField(
+                controller: amount,
+                autofocus: true,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: s.payAmount,
+                  prefixText: '₹ ',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: note,
+                decoration: InputDecoration(labelText: s.noteOptional),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              FilledButton(
+                onPressed: () async {
+                  final value = Dec.tryParse(amount.text);
+                  if (value == null || value <= Decimal.zero) return;
+
+                  await ref.read(purchaseRepositoryProvider).paySupplier(
+                        supplierId: supplierId,
+                        amount: value,
+                        note:
+                            note.text.trim().isEmpty ? null : note.text.trim(),
+                      );
+                  ref.invalidate(supplierLedgerProvider(supplierId));
+                  ref.invalidate(suppliersWithDuesProvider);
+
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: Text(s.recordPayment),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    disposeAfterClose([amount, note]);
   }
 }

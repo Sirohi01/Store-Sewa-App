@@ -7,12 +7,19 @@ plugins {
 
 android {
     namespace = "com.example.pramod_kirana_sahayak"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // mobile_scanner (barcode/QR) needs SDK 36; flutter.compileSdkVersion can
+    // lag behind whatever the plugin bumps to, so this is pinned explicitly.
+    compileSdk = 36
+    // Several plugins (mobile_scanner, printing, sqlite3_flutter_libs, ...)
+    // bundle native libs built against a newer NDK than Flutter's default.
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
+        // flutter_local_notifications' Android implementation uses java.time
+        // APIs that need desugaring on minSdk < 26.
+        coreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -24,7 +31,9 @@ android {
         applicationId = "com.example.pramod_kirana_sahayak"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // mobile_scanner's camera-core needs 23+; the app raises its floor
+        // rather than pin an older, unmaintained scanner package.
+        minSdk = 23
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -41,4 +50,8 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
 }

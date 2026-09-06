@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers/app_providers.dart';
+import '../core/services/notification_service.dart';
 import '../core/services/preferences_service.dart';
 import '../database/app_database.dart';
 import '../features/billing/data/bill_repository.dart';
@@ -24,12 +25,15 @@ Future<void> bootstrap() async {
 
   final database = AppDatabase();
   final preferences = await PreferencesService.create();
+  final notifications = NotificationService();
+  await notifications.init();
 
   runApp(
     ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(database),
         preferencesProvider.overrideWithValue(preferences),
+        notificationServiceProvider.overrideWithValue(notifications),
         billRepositoryProvider.overrideWithValue(LocalBillRepository(database)),
         khataRepositoryProvider
             .overrideWithValue(LocalKhataRepository(database)),

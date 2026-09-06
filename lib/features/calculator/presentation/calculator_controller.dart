@@ -91,7 +91,8 @@ final activeRateProvider = StateProvider<Rate?>((ref) => null);
 
 final calculatorControllerProvider =
     NotifierProvider<CalculatorController, CalculatorState>(
-        CalculatorController.new,);
+  CalculatorController.new,
+);
 
 class CalculatorController extends Notifier<CalculatorState> {
   @override
@@ -147,7 +148,10 @@ class CalculatorController extends Notifier<CalculatorState> {
     final value = Dec.tryParse(input);
     if (value == null) {
       state = state.copyWith(
-          headline: '—', clearDetail: true, error: 'Invalid number.',);
+        headline: '—',
+        clearDetail: true,
+        error: 'Invalid number.',
+      );
       return;
     }
 
@@ -157,7 +161,10 @@ class CalculatorController extends Notifier<CalculatorState> {
     try {
       if (state.mode == CalculatorMode.amountToQuantity) {
         final r = engine.quantityForAmount(
-            amount: value, rate: rate, roundingMode: mode,);
+          amount: value,
+          rate: rate,
+          roundingMode: mode,
+        );
         state = state.copyWith(
           headline: r.headline,
           baseQuantity: r.exactBaseQuantity,
@@ -165,8 +172,7 @@ class CalculatorController extends Notifier<CalculatorState> {
           detail: CalculatorDetail(
             exactText:
                 '${Dec.trim(r.exactQuantity, maxScale: 3)} ${r.displayUnit.code}',
-            roundedText:
-                '${Dec.trim(r.roundedQuantity)} ${r.displayUnit.code} '
+            roundedText: '${Dec.trim(r.roundedQuantity)} ${r.displayUnit.code} '
                 '= ₹${Dec.moneyString(r.priceOfRounded)}',
             differenceText: '₹${Dec.moneyString(r.difference)}',
             isExact: r.isExact,
@@ -193,10 +199,16 @@ class CalculatorController extends Notifier<CalculatorState> {
       }
     } on CalculationException catch (e) {
       state = state.copyWith(
-          headline: '—', clearDetail: true, error: e.message,);
+        headline: '—',
+        clearDetail: true,
+        error: e.message,
+      );
     } on IncompatibleUnitException catch (e) {
       state = state.copyWith(
-          headline: '—', clearDetail: true, error: e.toString(),);
+        headline: '—',
+        clearDetail: true,
+        error: e.toString(),
+      );
     }
   }
 

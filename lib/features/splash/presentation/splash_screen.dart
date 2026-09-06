@@ -55,43 +55,77 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   Widget build(BuildContext context) {
     final s = context.s;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Full-bleed brand gradient: the one screen that is purely identity, so
+    // it commits to the brand rather than sitting on the app background.
     return Scaffold(
-      body: Center(
-        child: FadeTransition(
-          opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.94, end: 1).animate(
-              CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Capped rather than sized to a fraction of the screen, so the
-                // logo does not become a wall on a tablet.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 240,
-                    maxHeight: 240,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: isDark ? AppGradients.brandDark : AppGradients.brand,
+        ),
+        child: Center(
+          child: FadeTransition(
+            opacity:
+                CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1).animate(
+                CurvedAnimation(
+                  parent: _controller,
+                  curve: Curves.easeOutCubic,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    // Capped rather than sized to a fraction of the screen, so
+                    // the logo does not become a wall on a tablet.
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: 132,
+                        maxHeight: 132,
+                      ),
+                      child: Image.asset(
+                        'assets/branding/app_logo.png',
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.storefront,
+                          size: 88,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                  child: Image.asset(
-                    'assets/branding/app_logo.png',
-                    fit: BoxFit.contain,
-                    // The logo carries the wordmark itself, so if the asset is
-                    // ever missing the text below still identifies the app.
-                    errorBuilder: (_, __, ___) => const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xl),
+                  Text(
+                    s.appName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.8,
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Text(
-                  s.appName,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  s.tagline,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    s.tagline,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.82),
+                      fontSize: 14.5,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

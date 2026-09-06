@@ -98,7 +98,7 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
         );
   }
 
-  Stream<List<ExpiryBatche>> watchExpiringBefore(DateTime cutoff) =>
+  Stream<List<DbExpiryBatch>> watchExpiringBefore(DateTime cutoff) =>
       (select(expiryBatches)
             ..where((e) => e.expiresOn.isSmallerThanValue(cutoff))
             ..orderBy([(e) => OrderingTerm(expression: e.expiresOn)]))
@@ -109,7 +109,7 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
 
   // --- Expenses ---
 
-  Stream<List<Expense>> watchExpenses({DateTime? from, DateTime? to}) {
+  Stream<List<DbExpense>> watchExpenses({DateTime? from, DateTime? to}) {
     final query = select(expenses)
       ..orderBy([
         (e) => OrderingTerm(expression: e.occurredAt, mode: OrderingMode.desc),

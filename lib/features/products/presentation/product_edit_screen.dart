@@ -1,8 +1,11 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:printing/printing.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/services/pdf_service.dart';
 import '../../home/presentation/home_screen.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/decimal_x.dart';
@@ -11,12 +14,9 @@ import '../../calculator/presentation/calculator_controller.dart';
 import '../../../database/app_database.dart';
 import '../../settings/presentation/tools_screens.dart';
 import '../domain/product.dart';
+import 'barcode_scanner_screen.dart';
+import '../../../core/widgets/app_widgets.dart';
 
-/// Add or edit a product.
-///
-/// Only name, price and unit are required. A shopkeeper adding "Sugar 70 kg"
-/// while a customer waits must not be blocked by category, barcode or stock
-/// fields — those live behind an expander.
 class ProductEditScreen extends ConsumerStatefulWidget {
   const ProductEditScreen({super.key, this.existing, this.prefilledBarcode});
 
@@ -59,8 +59,9 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
     _price = TextEditingController(text: p?.sellingPrice.toString() ?? '');
     _purchasePrice =
         TextEditingController(text: p?.purchasePrice?.toString() ?? '');
-    _barcode =
-        TextEditingController(text: p?.barcode ?? widget.prefilledBarcode ?? '');
+    _barcode = TextEditingController(
+      text: p?.barcode ?? widget.prefilledBarcode ?? '',
+    );
 
     _unitId = p?.priceUnitId ?? Units.kilogram.id;
     _dimension = registry.require(_unitId).dimension;
@@ -87,8 +88,14 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   @override
   void dispose() {
     for (final c in [
-      _name, _localName, _aliases, _price, _purchasePrice,
-      _stock, _minStock, _barcode,
+      _name,
+      _localName,
+      _aliases,
+      _price,
+      _purchasePrice,
+      _stock,
+      _minStock,
+      _barcode,
     ]) {
       c.dispose();
     }
@@ -96,6 +103,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
   }
 
   Future<void> _save() async {
+    final s = context.s;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
 
@@ -118,8 +126,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
       }
 
       final product = Product(
-        id: widget.existing?.id ??
-            'prod_${now.microsecondsSinceEpoch}',
+        id: widget.existing?.id ?? 'prod_${now.microsecondsSinceEpoch}',
         name: _name.text.trim(),
         localName:
             _localName.text.trim().isEmpty ? null : _localName.text.trim(),
@@ -155,19 +162,20 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: const Text('Could not save the product. Try again.')),
+        SnackBar(content: Text(s.couldNotSaveProduct)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     final registry = ref.watch(unitRegistryProvider);
     final unit = registry.require(_unitId);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Edit product' : 'New product'),
+        title: Text(_isEditing ? s.editProduct : s.newProduct),
       ),
       body: SafeArea(
         child: Form(
@@ -179,9 +187,9 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                 controller: _name,
                 autofocus: !_isEditing,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Product name'),
+                decoration: InputDecoration(labelText: s.productName),
                 validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Name is required' : null,
+                    (v == null || v.trim().isEmpty) ? s.nameRequired : null,
               ),
               const SizedBox(height: AppSpacing.md),
 
@@ -194,14 +202,14 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                       controller: _price,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Selling price',
+                      decoration: InputDecoration(
+                        labelText: s.sellingPrice,
                         prefixText: '₹ ',
                       ),
                       validator: (v) {
                         final d = Dec.tryParse(v ?? '');
-                        if (d == null) return 'Enter a price';
-                        if (d <= Decimal.zero) return 'Must be above zero';
+                        if (d == null) return s.enterAPrice;
+                        if (d <= Decimal.zero) return s.mustBeAboveZero;
                         return null;
                       },
                     ),
@@ -217,24 +225,26 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-              const Text('Price is per 1 ${unit.code}').textTheme.bodyMedium,
+              Text(
+                s.pricePerUnit(unit.code),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
 
               const SizedBox(height: AppSpacing.lg),
               TextFormField(
                 controller: _localName,
-                decoration: const InputDecoration(
-                  labelText: 'Local name (optional)',
+                decoration: InputDecoration(
+                  labelText: s.localNameOptional,
                   hintText: 'चीनी',
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
                 controller: _aliases,
-                decoration: const InputDecoration(
-                  labelText: 'Other names (optional)',
+                decoration: InputDecoration(
+                  labelText: s.otherNamesOptional,
                   hintText: 'Cheeni, Sakkar',
-                  helperText: 'Comma separated. Search will match any of them.',
+                  helperText: s.commaSeparatedHint,
                 ),
               ),
 
@@ -256,27 +266,34 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                     ),
                   ),
                   icon: const Icon(Icons.history),
-                  label: const Text('Price history'),
+                  label: Text(s.priceHistory),
                 ),
               ],
 
               const SizedBox(height: AppSpacing.lg),
               // Everything below is optional, so it starts collapsed.
-              Card(
+              AppCard(
+                padding: EdgeInsets.zero,
                 child: ExpansionTile(
                   initiallyExpanded: _showAdvanced,
-                  title: const Text('Stock, purchase price, barcode'),
+                  title: Text(s.stockPurchaseBarcode),
                   shape: const RoundedRectangleBorder(
-                      borderRadius: AppRadius.md,),
-                  childrenPadding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0,
-                      AppSpacing.lg, AppSpacing.lg,),
+                    borderRadius: AppRadius.md,
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                  ),
                   children: [
                     TextFormField(
                       controller: _purchasePrice,
                       keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,),
+                        decimal: true,
+                      ),
                       decoration: InputDecoration(
-                        labelText: 'Purchase price per ${unit.code} (optional)',
+                        labelText: s.purchasePricePer(unit.code),
                         prefixText: '₹ ',
                       ),
                     ),
@@ -285,9 +302,8 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                       contentPadding: EdgeInsets.zero,
                       value: _trackStock,
                       onChanged: (v) => setState(() => _trackStock = v),
-                      title: const Text('Track stock'),
-                      subtitle:
-                          const Text('Deducts automatically on every sale'),
+                      title: Text(s.trackStock),
+                      subtitle: Text(s.deductsAutomatically),
                     ),
                     if (_trackStock) ...[
                       Row(
@@ -297,9 +313,10 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                               controller: _stock,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
-                                      decimal: true,),
+                                decimal: true,
+                              ),
                               decoration: InputDecoration(
-                                labelText: 'Current stock',
+                                labelText: s.currentStock,
                                 suffixText: unit.code,
                               ),
                             ),
@@ -310,9 +327,10 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                               controller: _minStock,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
-                                      decimal: true,),
+                                decimal: true,
+                              ),
                               decoration: InputDecoration(
-                                labelText: 'Low'StockAlert,
+                                labelText: s.lowStockAlert,
                                 suffixText: unit.code,
                               ),
                             ),
@@ -323,9 +341,20 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                     ],
                     TextFormField(
                       controller: _barcode,
-                      decoration: const InputDecoration(
-                        labelText: 'Barcode (optional)',
+                      decoration: InputDecoration(
+                        labelText: s.barcodeOptional,
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.qr_code_scanner),
+                          tooltip: s.scanBarcode,
+                          onPressed: () => _scanBarcode(context),
+                        ),
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    OutlinedButton.icon(
+                      onPressed: _printBarcodeLabel,
+                      icon: const Icon(Icons.sell_outlined),
+                      label: Text(s.printBarcodeLabel),
                     ),
                   ],
                 ),
@@ -340,7 +369,7 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                         height: 22,
                         child: CircularProgressIndicator(strokeWidth: 2.4),
                       )
-                    : const Text('Save product'),
+                    : Text(s.saveProduct),
               ),
             ],
           ),
@@ -349,7 +378,72 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
     );
   }
 
+  Future<void> _printBarcodeLabel() async {
+    final s = context.s;
+    final code = _barcode.text.trim();
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.addBarcodeToPrintLabel)),
+      );
+      return;
+    }
+
+    final price = Dec.tryParse(_price.text);
+    final bytes = await const PdfService().buildBarcodeLabel(
+      code: code,
+      productName: _name.text.trim(),
+      price: price == null ? _price.text.trim() : Dec.moneyString(price),
+    );
+
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    Printing.layoutPdf(onLayout: (_) async => bytes);
+                  },
+                  icon: const Icon(Icons.print_outlined),
+                  label: Text(s.printLabel),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    Printing.sharePdf(bytes: bytes, filename: '$code.pdf');
+                  },
+                  icon: const Icon(Icons.share_outlined),
+                  label: Text(s.shareLabel),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _scanBarcode(BuildContext context) async {
+    final value = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => const BarcodeScannerScreen(),
+      ),
+    );
+    if (value != null && mounted) {
+      setState(() => _barcode.text = value);
+    }
+  }
+
   Future<void> _pickUnit() async {
+    final s = context.s;
     final registry = ref.read(unitRegistryProvider);
 
     await showModalBottomSheet<void>(
@@ -364,15 +458,23 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: SegmentedButton<UnitDimension>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
-                          value: UnitDimension.weight, label: const Text('Weight'),),
+                        value: UnitDimension.weight,
+                        label: Text(s.weightLabel),
+                      ),
                       ButtonSegment(
-                          value: UnitDimension.volume, label: const Text('Volume'),),
+                        value: UnitDimension.volume,
+                        label: Text(s.volumeLabel),
+                      ),
                       ButtonSegment(
-                          value: UnitDimension.count, label: const Text('Count'),),
+                        value: UnitDimension.count,
+                        label: Text(s.countLabel),
+                      ),
                       ButtonSegment(
-                          value: UnitDimension.length, label: const Text('Length'),),
+                        value: UnitDimension.length,
+                        label: Text(s.lengthLabel),
+                      ),
                     ],
                     selected: {_dimension},
                     showSelectedIcon: false,
@@ -388,11 +490,13 @@ class _ProductEditScreenState extends ConsumerState<ProductEditScreen> {
                         ListTile(
                           title: Text(u.code),
                           subtitle: u.isCustom
-                              ? const Text('Custom - ${u.factorToBase} base units')
+                              ? Text(s.customUnitBaseUnits(u.factorToBase))
                               : null,
                           trailing: u.id == _unitId
-                              ? const Icon(Icons.check,
-                                  color: AppColors.primary,)
+                              ? const Icon(
+                                  Icons.check,
+                                  color: AppColors.primary,
+                                )
                               : null,
                           onTap: () {
                             setState(() => _unitId = u.id);
@@ -420,6 +524,7 @@ class _CategoryField extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
     final db = ref.watch(databaseProvider);
 
     return StreamBuilder<List<Category>>(
@@ -440,7 +545,7 @@ class _CategoryField extends ConsumerWidget {
                         shrinkWrap: true,
                         children: [
                           ListTile(
-                            title: const Text('No category'),
+                            title: Text(s.noCategory),
                             onTap: () => Navigator.pop(ctx, ''),
                           ),
                           for (final c in categories)
@@ -460,11 +565,11 @@ class _CategoryField extends ConsumerWidget {
                   }
                 },
           child: InputDecorator(
-            decoration: const InputDecoration(labelText: 'Category'),
+            decoration: InputDecoration(labelText: s.category),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(current?.name ?? 'None'),
+                Text(current?.name ?? s.none),
                 const Icon(Icons.arrow_drop_down),
               ],
             ),
@@ -486,13 +591,17 @@ class _UnitField extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadius.md,
         child: InputDecorator(
-          decoration: const InputDecoration(labelText: 'Per unit'),
+          decoration: InputDecoration(labelText: context.s.perUnit),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(unit.code,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600,),),
+              Text(
+                unit.code,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const Icon(Icons.arrow_drop_down),
             ],
           ),

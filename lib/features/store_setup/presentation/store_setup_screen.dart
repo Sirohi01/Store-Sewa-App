@@ -6,11 +6,21 @@ import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 const businessTypes = [
-  'Kirana Store', 'Grocery Store', 'General Store', 'Vegetable Shop',
-  'Fruit Shop', 'Dairy', 'Dry Fruits', 'Sweet Shop', 'Hardware',
-  'Cloth Shop', 'Wholesale', 'Other',
+  'Kirana Store',
+  'Grocery Store',
+  'General Store',
+  'Vegetable Shop',
+  'Fruit Shop',
+  'Dairy',
+  'Dry Fruits',
+  'Sweet Shop',
+  'Hardware',
+  'Cloth Shop',
+  'Wholesale',
+  'Other',
 ];
 
 /// No account, no login, no server. Two required fields and the shop is open.
@@ -40,6 +50,7 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
   }
 
   Future<void> _save() async {
+    final s = context.s;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
 
@@ -63,7 +74,7 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
       // Never surface the raw exception; the shopkeeper can act on this
       // message, not on a stack trace.
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: const Text('Could not save shop details. Try again.')),
+        SnackBar(content: Text(s.couldNotSaveShopDetails)),
       );
     }
   }
@@ -78,59 +89,87 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.page),
             children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                child: Row(
+                  children: [
+                    const ToneIcon(
+                      icon: Icons.storefront_rounded,
+                      size: 26,
+                      padding: AppSpacing.lg,
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.saveAndContinue,
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          Text(
+                            s.tagline,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               TextFormField(
                 controller: _shopName,
                 textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(labelText: s.shopName),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Shop name is required'
-                    : null,
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? s.shopNameRequired : null,
               ),
               const SizedBox(height: AppSpacing.md),
-
               TextFormField(
                 controller: _ownerName,
                 textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(labelText: s.ownerName),
                 validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Owner name is required'
+                    ? s.ownerNameRequired
                     : null,
               ),
               const SizedBox(height: AppSpacing.md),
-
               DropdownButtonFormField<String>(
                 value: _businessType,
                 decoration: InputDecoration(labelText: s.businessType),
                 items: [
                   for (final t in businessTypes)
-                    DropdownMenuItem(value: t, child: Text(t)),
+                    DropdownMenuItem(
+                      value: t,
+                      child: Text(s.businessTypeLabel(t)),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _businessType = v!),
               ),
               const SizedBox(height: AppSpacing.md),
-
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(labelText: s.phoneOptional),
               ),
               const SizedBox(height: AppSpacing.lg),
-
-              Card(
+              AppCard(
+                padding: EdgeInsets.zero,
                 child: SwitchListTile(
                   value: _addSamples,
                   onChanged: (v) => setState(() => _addSamples = v),
-                  title: const Text('Add sample products'),
-                  subtitle: const Text(
-                      'Sugar, rice, atta and more. Removable any time.',),
+                  title: Text(s.addSampleProducts),
+                  subtitle: Text(s.addSampleProductsHint),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.md,
+                  ),
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: _saving

@@ -6,6 +6,7 @@ import '../../../core/localization/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
 import '../../../core/utils/decimal_x.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../../calculator/domain/business_calculators.dart';
 import '../../khata/data/khata_repository.dart';
 import '../../inventory/presentation/stock_screen.dart';
@@ -20,6 +21,55 @@ final billRepositoryProvider = Provider<BillRepository>(
     'billRepositoryProvider is overridden in bootstrap',
   ),
 );
+
+/// The bill total, on the brand gradient so it anchors the screen without
+/// competing with the change figure below it.
+class _TotalCard extends StatelessWidget {
+  const _TotalCard({required this.total});
+
+  final Decimal total;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        gradient: isDark ? AppGradients.brandDark : AppGradients.brand,
+        borderRadius: AppRadius.lg,
+        boxShadow: AppShadows.raised(isDark),
+      ),
+      child: Column(
+        children: [
+          Text(
+            s.total.toUpperCase(),
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.8),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          FittedBox(
+            child: Text(
+              '₹${Dec.moneyString(total)}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 44,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Payment and change.
 ///
@@ -50,6 +100,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// a customer would be a debt with nobody attached to it, so the Complete
   /// button stays disabled until one is chosen.
   Future<void> _pickCustomer(BuildContext context) async {
+    final s = context.s;
     final customers =
         await ref.read(khataRepositoryProvider).customersWithBalances();
     if (!context.mounted) return;
@@ -61,10 +112,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         expand: false,
         initialChildSize: 0.6,
         builder: (_, scrollController) => customers.isEmpty
-            ? const Center(
+            ? Center(
                 child: Padding(
-                  padding: EdgeInsets.all(AppSpacing.xl),
-                  child: const Text('No customers yet. Add one from the Khata tab.'),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Text(s.noCustomersYet),
                 ),
               )
             : ListView.builder(
@@ -75,7 +126,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   subtitle: customers[i].customer.phone == null
                       ? null
                       : Text(customers[i].customer.phone!),
-                  trailing: const Text('Due ₹${Dec.moneyString(customers[i].balance)}')
+                  trailing: Text(
+                    s.dueAmount(Dec.moneyString(customers[i].balance)),
+                    style: TextStyle(
+                      color: customers[i].owes
+                          ? context.tone.content(AppTone.danger)
                           : context.tone.faint,
                     ),
                   ),
@@ -91,6 +146,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   Future<void> _complete(Decimal total, ChangeResult? change) async {
+    final s = context.s;
     setState(() => _saving = true);
     try {
       final cart = ref.read(cartControllerProvider);
@@ -109,7 +165,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: const Text('Bill saved (${billId.substring(0, 12)})')),
+        SnackBar(content: Text(s.billSaved(billId.substring(0, 12)))),
       );
     } catch (e) {
       if (!mounted) return;
@@ -117,9 +173,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            e is StateError
-                ? e.message
-                : 'Could not save the bill. Nothing was changed.',
+            e is StateError ? e.message : s.couldNotSaveBill,
           ),
         ),
       );
@@ -143,7 +197,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         : cart.paymentMethod != PaymentMethod.khata || cart.customerId != null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Payment')),
+      appBar: AppBar(title: Text(s.payment)),
       body: SafeArea(
         child: Column(
           children: [
@@ -151,36 +205,21 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            s.total,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const Text('₹${Dec.moneyString(totals.total)}').textTheme.displayMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
+                  _TotalCard(total: totals.total),
+                  const SizedBox(height: AppSpacing.xl),
                   SegmentedButton<PaymentMethod>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: PaymentMethod.cash,
-                        label: const Text('Cash'),
+                        label: Text(s.cash),
                       ),
                       ButtonSegment(
                         value: PaymentMethod.upi,
-                        label: const Text('UPI'),
+                        label: Text(s.upi),
                       ),
                       ButtonSegment(
                         value: PaymentMethod.khata,
-                        label: const Text('Khata'),
+                        label: Text(s.khata),
                       ),
                     ],
                     selected: {cart.paymentMethod},
@@ -204,8 +243,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Cash'Received,
+                      decoration: InputDecoration(
+                        labelText: s.cashReceived,
                         prefixText: '₹ ',
                       ),
                     ),
@@ -215,13 +254,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       children: [
                         for (final note in _quickNotes)
                           ActionChip(
-                            label: const Text('₹$note'),
+                            label: Text('₹$note'),
                             onPressed: () => setState(() {
                               _received.text = note;
                             }),
                           ),
                         ActionChip(
-                          label: const Text('Exact'),
+                          label: Text(s.exact),
                           onPressed: () => setState(() {
                             _received.text = Dec.moneyString(totals.total);
                           }),
@@ -255,7 +294,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             ),
                             const SizedBox(height: AppSpacing.sm),
                             FittedBox(
-                              child: const Text('₹${Dec.moneyString(change.magnitude)}')
+                              child: Text(
+                                '₹${Dec.moneyString(change.magnitude)}',
+                                style: Theme.of(context)
                                     .textTheme
                                     .displayLarge
                                     ?.copyWith(
@@ -273,24 +314,20 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   ],
                   if (cart.paymentMethod == PaymentMethod.khata) ...[
                     const SizedBox(height: AppSpacing.xl),
-                    Card(
+                    AppCard(
                       color: cart.customerId == null
                           ? context.tone.surface(AppTone.warning)
                           : null,
-                      child: ListTile(
-                        leading: Icon(
-                          cart.customerId == null
-                              ? Icons.person_search_outlined
-                              : Icons.person,
-                          color: cart.customerId == null
-                              ? context.tone.content(AppTone.warning)
-                              : AppColors.primary,
-                        ),
-                        title: Text(_customerName ?? 'Choose a customer'),
-                        subtitle: const Text(
-                          'The bill amount is added to their khata.',
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: AppListRow(
+                        icon: cart.customerId == null
+                            ? Icons.person_search_outlined
+                            : Icons.person,
+                        tone: cart.customerId == null
+                            ? AppTone.warning
+                            : AppTone.brand,
+                        title: _customerName ?? s.chooseCustomer,
+                        subtitle: s.khataAddsToBill,
                         onTap: () => _pickCustomer(context),
                       ),
                     ),
@@ -298,19 +335,31 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ],
               ),
             ),
-            Padding(
+            Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              child: FilledButton(
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardTheme.color,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
+                boxShadow: AppShadows.raised(
+                  Theme.of(context).brightness == Brightness.dark,
+                ),
+              ),
+              child: FilledButton.icon(
                 onPressed: (_saving || !canComplete)
                     ? null
                     : () => _complete(totals.total, change),
-                child: _saving
+                icon: _saving
+                    ? const SizedBox.shrink()
+                    : const Icon(Icons.check_circle_outline),
+                label: _saving
                     ? const SizedBox(
                         width: 22,
                         height: 22,
                         child: CircularProgressIndicator(strokeWidth: 2.4),
                       )
-                    : const Text('Complete sale'),
+                    : Text(s.completeSale),
               ),
             ),
           ],

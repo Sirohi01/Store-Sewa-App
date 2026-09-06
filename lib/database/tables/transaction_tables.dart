@@ -10,6 +10,7 @@ mixin _Identified on Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('DbBill')
 class Bills extends Table with _Identified {
   TextColumn get billNumber => text()();
 
@@ -41,6 +42,7 @@ class Bills extends Table with _Identified {
   DateTimeColumn get createdAt => dateTime()();
 }
 
+@DataClassName('DbBillItem')
 class BillItems extends Table with _Identified {
   TextColumn get billId =>
       text().references(Bills, #id, onDelete: KeyAction.cascade)();
@@ -66,6 +68,7 @@ class BillItems extends Table with _Identified {
 }
 
 /// A cart parked mid-sale, serialised as JSON so it survives an app kill.
+@DataClassName('DbHeldBill')
 class HeldBills extends Table with _Identified {
   TextColumn get label => text()();
   TextColumn get customerId => text().nullable()();
@@ -105,6 +108,7 @@ class StockMovements extends Table with _Identified {
   DateTimeColumn get occurredAt => dateTime()();
 }
 
+@DataClassName('DbPurchase')
 class Purchases extends Table with _Identified {
   TextColumn get supplierId => text()
       .nullable()
@@ -117,6 +121,7 @@ class Purchases extends Table with _Identified {
   DateTimeColumn get createdAt => dateTime()();
 }
 
+@DataClassName('DbPurchaseItem')
 class PurchaseItems extends Table with _Identified {
   TextColumn get purchaseId =>
       text().references(Purchases, #id, onDelete: KeyAction.cascade)();
@@ -131,6 +136,20 @@ class PurchaseItems extends Table with _Identified {
   TextColumn get costPerBase => text().map(const DecimalConverter())();
 }
 
+/// A payment made toward a supplier's running balance, separate from any one
+/// purchase — mirrors [KhataEntries] but for money owed *to* a supplier
+/// rather than *by* a customer.
+@DataClassName('DbSupplierPayment')
+class SupplierPayments extends Table with _Identified {
+  TextColumn get supplierId =>
+      text().references(Suppliers, #id, onDelete: KeyAction.cascade)();
+  TextColumn get amount => text().map(const DecimalConverter())();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get occurredAt => dateTime()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+@DataClassName('DbExpense')
 class Expenses extends Table with _Identified {
   TextColumn get amount => text().map(const DecimalConverter())();
   TextColumn get category => text()();
@@ -157,6 +176,7 @@ class CashClosings extends Table with _Identified {
   DateTimeColumn get closedAt => dateTime()();
 }
 
+@DataClassName('DbExpiryBatch')
 class ExpiryBatches extends Table with _Identified {
   TextColumn get productId =>
       text().references(Products, #id, onDelete: KeyAction.cascade)();

@@ -5,6 +5,7 @@ import '../../../core/localization/app_strings.dart';
 import '../../billing/presentation/cart_screen.dart';
 import '../../khata/presentation/khata_screen.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/providers/reminder_checks.dart';
 import '../../products/presentation/product_list_screen.dart';
 import '../../settings/presentation/settings_screen.dart';
 import 'home_screen.dart';
@@ -26,6 +27,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+    ref.watch(reminderCheckProvider);
 
     // Simple Mode replaces the whole shell, not just the home tab. Leaving the
     // five-tab bar underneath would defeat the point of the mode.
@@ -47,35 +49,44 @@ class _MainShellState extends ConsumerState<MainShell> {
           SettingsScreen(embedded: true),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
-            label: s.home,
+      bottomNavigationBar: DecoratedBox(
+        // A hairline above the bar keeps it separated from a white page
+        // behind it, now that the bar itself carries no elevation.
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: Theme.of(context).dividerColor),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.shopping_basket_outlined),
-            selectedIcon: const Icon(Icons.shopping_basket),
-            label: s.bill,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.menu_book_outlined),
-            selectedIcon: const Icon(Icons.menu_book),
-            label: s.khata,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.inventory_2_outlined),
-            selectedIcon: const Icon(Icons.inventory_2),
-            label: s.products,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.more_horiz),
-            label: s.more,
-          ),
-        ],
+        ),
+        child: NavigationBar(
+          selectedIndex: _index,
+          onDestinationSelected: (i) => setState(() => _index = i),
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: s.home,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.shopping_basket_outlined),
+              selectedIcon: const Icon(Icons.shopping_basket_rounded),
+              label: s.bill,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.menu_book_outlined),
+              selectedIcon: const Icon(Icons.menu_book_rounded),
+              label: s.khata,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.inventory_2_outlined),
+              selectedIcon: const Icon(Icons.inventory_2_rounded),
+              label: s.products,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.more_horiz),
+              label: s.more,
+            ),
+          ],
+        ),
       ),
     );
   }

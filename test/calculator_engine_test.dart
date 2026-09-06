@@ -135,9 +135,15 @@ void main() {
     test('half a dozen and 6 pieces cost the same', () {
       final rate = Rate(price: d('72'), unit: Units.dozen);
       final a = engine.priceForQuantity(
-          quantity: d('1'), quantityUnit: Units.halfDozen, rate: rate,);
+        quantity: d('1'),
+        quantityUnit: Units.halfDozen,
+        rate: rate,
+      );
       final b = engine.priceForQuantity(
-          quantity: d('6'), quantityUnit: Units.piece, rate: rate,);
+        quantity: d('6'),
+        quantityUnit: Units.piece,
+        rate: rate,
+      );
 
       expect(a.exactPrice, b.exactPrice);
     });
@@ -228,7 +234,9 @@ void main() {
       expect(r.price, d('59.85'));
     });
 
-    test('a container heavier than the gross weight is an error, not a negative', () {
+    test(
+        'a container heavier than the gross weight is an error, not a negative',
+        () {
       expect(
         () => engine.netWeight(
           gross: d('100'),

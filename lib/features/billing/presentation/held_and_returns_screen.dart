@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
@@ -13,18 +14,20 @@ import '../../calculator/presentation/calculator_controller.dart';
 import '../../../database/app_database.dart';
 import '../../inventory/domain/inventory_service.dart';
 import 'cart_controller.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 class HeldBillsScreen extends ConsumerWidget {
   const HeldBillsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
     final db = ref.watch(databaseProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Held bills')),
+      appBar: AppBar(title: Text(s.heldBills)),
       body: SafeArea(
-        child: StreamBuilder<List<HeldBill>>(
+        child: StreamBuilder<List<DbHeldBill>>(
           stream: db.billingDao.watchHeldBills(),
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
@@ -32,22 +35,9 @@ class HeldBillsScreen extends ConsumerWidget {
             }
             final held = snapshot.data!;
             if (held.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.pause_circle_outline,
-                        size: 56,
-                        color: context.tone.faint,
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      const Text('No bills are on hold.'),
-                    ],
-                  ),
-                ),
+              return AppEmptyState(
+                icon: Icons.pause_circle_outline,
+                title: s.noBillsOnHold,
               );
             }
 
@@ -58,7 +48,8 @@ class HeldBillsScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, i) {
                 final bill = held[i];
-                return Card(
+                return AppCard(
+                  padding: EdgeInsets.zero,
                   child: ListTile(
                     shape: const RoundedRectangleBorder(
                       borderRadius: AppRadius.md,
@@ -66,9 +57,11 @@ class HeldBillsScreen extends ConsumerWidget {
                     leading: const Icon(Icons.pause_circle_outline),
                     title: Text(bill.label),
                     subtitle: Text(
-                      '${bill.itemCountLabel}  ·  held at '
-                      '${bill.heldAt.hour.toString().padLeft(2, '0')}:'
-                      '${bill.heldAt.minute.toString().padLeft(2, '0')}',
+                      s.heldAtTime(
+                        bill.itemCountLabel,
+                        '${bill.heldAt.hour.toString().padLeft(2, '0')}:'
+                        '${bill.heldAt.minute.toString().padLeft(2, '0')}',
+                      ),
                     ),
                     trailing: Text(
                       '₹${Dec.moneyString(bill.totalPreview)}',
@@ -92,8 +85,9 @@ class HeldBillsScreen extends ConsumerWidget {
   Future<void> _restore(
     BuildContext context,
     WidgetRef ref,
-    HeldBill bill,
+    DbHeldBill bill,
   ) async {
+    final s = context.s;
     final cart = ref.read(cartControllerProvider);
 
     // Restoring replaces whatever is in the cart, so an active sale must not
@@ -102,18 +96,16 @@ class HeldBillsScreen extends ConsumerWidget {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Replace the current bill?'),
-          content: const Text(
-            'The items in your cart right now will be discarded.',
-          ),
+          title: Text(s.replaceBillTitle),
+          content: Text(s.replaceBillBody),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(s.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Replace'),
+              child: Text(s.replace),
             ),
           ],
         ),
@@ -131,28 +123,29 @@ class HeldBillsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${bill.label} restored.')),
+      SnackBar(content: Text(s.restoredMessage(bill.label))),
     );
   }
 
   Future<void> _discard(
     BuildContext context,
     WidgetRef ref,
-    HeldBill bill,
+    DbHeldBill bill,
   ) async {
+    final s = context.s;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Discard ${bill.label}?'),
-        content: const Text('The held items will be lost.'),
+        title: Text(s.discardTitle(bill.label)),
+        content: Text(s.heldItemsWillBeLost),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Discard'),
+            child: Text(s.discard),
           ),
         ],
       ),
@@ -171,7 +164,7 @@ class HeldBillsScreen extends ConsumerWidget {
 class ReturnScreen extends ConsumerStatefulWidget {
   const ReturnScreen({super.key, required this.bill});
 
-  final Bill bill;
+  final DbBill bill;
 
   @override
   ConsumerState<ReturnScreen> createState() => _ReturnScreenState();
@@ -179,7 +172,7 @@ class ReturnScreen extends ConsumerStatefulWidget {
 
 class _ReturnScreenState extends ConsumerState<ReturnScreen> {
   final _selected = <String, Decimal>{};
-  List<BillItem> _items = [];
+  List<DbBillItem> _items = [];
   bool _loading = true;
   bool _saving = false;
 
@@ -217,6 +210,7 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
   }
 
   Future<void> _save() async {
+    final s = context.s;
     setState(() => _saving = true);
     try {
       final db = ref.read(databaseProvider);
@@ -306,23 +300,24 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: const Text('Refund ₹${Dec.moneyString(refund)} recorded.')),
+        SnackBar(content: Text(s.refundRecorded(Dec.moneyString(refund)))),
       );
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: const Text('Could not save. Nothing was changed.')),
+        SnackBar(content: Text(s.couldNotSave)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     final registry = ref.watch(unitRegistryProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Return ${widget.bill.billNumber}')),
+      appBar: AppBar(title: Text(s.returnTitle(widget.bill.billNumber))),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -342,78 +337,73 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
                             : Dec.div(item.baseQuantity, unit.factor);
                         final returning = _selected[item.id] ?? Decimal.zero;
 
-                        return Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.productName,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
-                                      ),
-                                    ),
-                                    Text(
-                                      'sold ${Dec.trim(sold)} '
-                                      '${unit?.code ?? ''}',
+                        return AppCard(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      item.productName,
                                       style: Theme.of(context)
                                           .textTheme
-                                          .bodyMedium,
+                                          .titleMedium,
                                     ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Slider(
-                                        value: (returning / item.baseQuantity)
-                                            .toDouble()
-                                            .clamp(0.0, 1.0),
-                                        onChanged:
-                                            item.baseQuantity == Decimal.zero
-                                                ? null
-                                                : (v) => setState(() {
-                                                      _selected[item.id] =
-                                                          Dec.round(
-                                                        item.baseQuantity *
-                                                            Dec.of(v),
-                                                        3,
-                                                      );
-                                                    }),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: 84,
-                                      child: Text(
-                                        returning == Decimal.zero
-                                            ? '—'
-                                            : '${Dec.trim(unit == null ? returning : Dec.div(returning, unit.factor))} ${unit?.code ?? ''}',
-                                        textAlign: TextAlign.right,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    onPressed: () => setState(
-                                      () => _selected[item.id] =
-                                          item.baseQuantity,
-                                    ),
-                                    child: const Text('Return all'),
                                   ),
+                                  Text(
+                                    '${s.soldLabel} ${Dec.trim(sold)} '
+                                    '${unit?.code ?? ''}',
+                                    style:
+                                        Theme.of(context).textTheme.bodyMedium,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Slider(
+                                      value: (returning / item.baseQuantity)
+                                          .toDouble()
+                                          .clamp(0.0, 1.0),
+                                      onChanged: item.baseQuantity ==
+                                              Decimal.zero
+                                          ? null
+                                          : (v) => setState(() {
+                                                _selected[item.id] = Dec.round(
+                                                  item.baseQuantity * Dec.of(v),
+                                                  3,
+                                                );
+                                              }),
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: 84,
+                                    child: Text(
+                                      returning == Decimal.zero
+                                          ? '—'
+                                          : '${Dec.trim(unit == null ? returning : Dec.div(returning, unit.factor))} ${unit?.code ?? ''}',
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: () => setState(
+                                    () =>
+                                        _selected[item.id] = item.baseQuantity,
+                                  ),
+                                  child: Text(s.returnAll),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         );
                       },
@@ -434,9 +424,13 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Refund'),
+                            Text(
+                              s.refund,
+                              style: const TextStyle(fontSize: 16),
                             ),
-                            const Text('₹${Dec.moneyString(_refund)}')
+                            Text(
+                              '₹${Dec.moneyString(_refund)}',
+                              style: Theme.of(context)
                                   .textTheme
                                   .displayMedium
                                   ?.copyWith(
@@ -459,7 +453,7 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
                                     strokeWidth: 2.4,
                                   ),
                                 )
-                              : const Text('Record return'),
+                              : Text(s.recordReturn),
                         ),
                       ],
                     ),

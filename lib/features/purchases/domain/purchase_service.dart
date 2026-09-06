@@ -24,13 +24,15 @@ class PurchaseLine {
 
   /// Cost of one base unit (one gram, one piece). Kept unrounded — rounding
   /// here and multiplying back would not reproduce the invoice total.
-  Decimal get costPerBase =>
-      baseQuantity == Decimal.zero ? Decimal.zero : Dec.div(lineTotal, baseQuantity);
+  Decimal get costPerBase => baseQuantity == Decimal.zero
+      ? Decimal.zero
+      : Dec.div(lineTotal, baseQuantity);
 
   /// Cost per the unit the shopkeeper actually buys in: Rs 60/kg, not
   /// Rs 0.06/g. This is the number they compare against last month's invoice.
-  Decimal costPerUnit() =>
-      quantity == Decimal.zero ? Decimal.zero : Dec.money(Dec.div(lineTotal, quantity));
+  Decimal costPerUnit() => quantity == Decimal.zero
+      ? Decimal.zero
+      : Dec.money(Dec.div(lineTotal, quantity));
 }
 
 class PurchaseTotals {

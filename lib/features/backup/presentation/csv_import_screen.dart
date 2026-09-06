@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
@@ -11,6 +12,7 @@ import '../../calculator/domain/units.dart';
 import '../../calculator/presentation/calculator_controller.dart';
 import '../../products/domain/product.dart';
 import '../data/csv_service.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 /// Imports products from a CSV file.
 ///
@@ -31,6 +33,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
   bool _busy = false;
 
   Future<void> _pickFile() async {
+    final s = context.s;
     setState(() => _busy = true);
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -63,7 +66,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: const Text('Could not read that file.')),
+        SnackBar(content: Text(s.couldNotReadFile)),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -71,24 +74,24 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
   }
 
   Future<void> _confirmImport() async {
+    final s = context.s;
     final rows = _parsed;
     if (rows == null || rows.isEmpty) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Import ${rows.length} products?'),
-        content: const Text(
-          'Products with the same name will be updated. '
-          'Nothing already in your list is deleted.',
-        ),
+        title: Text(s.importProductsQuestion(rows.length)),
+        content: Text(s.sameNameWillUpdate),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s.cancel),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Import'),),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.importLabel),
+          ),
         ],
       ),
     );
@@ -122,61 +125,60 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${rows.length} products imported.')),
+        SnackBar(content: Text(s.productsImported(rows.length))),
       );
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: const Text('Import failed partway. Check your list.')),
+        SnackBar(content: Text(s.importFailedPartway)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     final report = _report;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Import products')),
+      appBar: AppBar(title: Text(s.importProductsTitle)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Expected columns').textTheme.titleMedium,),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      ProductCsvRow.header.join(', '),
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'A header row is optional. Separate multiple aliases '
-                      'with a | character. Export your products first to see '
-                      'the exact format.',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
+            AppCard(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.expectedColumns,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    ProductCsvRow.header.join(', '),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    s.csvFormatHint,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-
             FilledButton.icon(
               onPressed: _busy ? null : _pickFile,
               icon: const Icon(Icons.upload_file_outlined),
-              label: Text(_fileName ?? 'Choose a CSV file'),
+              label: Text(_fileName ?? s.chooseCsvFile),
             ),
-
             if (report != null) ...[
               const SizedBox(height: AppSpacing.xl),
-              Card(
+              AppCard(
+                padding: EdgeInsets.zero,
                 color: report.failed == 0
                     ? context.tone.surface(AppTone.success)
                     : context.tone.surface(AppTone.warning),
@@ -190,9 +192,11 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
-                          color: context.tone.content(report.failed == 0
-                              ? AppTone.success
-                              : AppTone.warning,),
+                          color: context.tone.content(
+                            report.failed == 0
+                                ? AppTone.success
+                                : AppTone.warning,
+                          ),
                         ),
                       ),
                       if (report.failures.isNotEmpty) ...[
@@ -203,44 +207,51 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                           Padding(
                             padding:
                                 const EdgeInsets.only(bottom: AppSpacing.xs),
-                            child: Text(failure,
-                                style:
-                                    Theme.of(context).textTheme.bodyMedium,),
+                            child: Text(
+                              failure,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
                           ),
                         if (report.failures.length > 20)
-                          const Text('...and ${report.failures.length - 20} more').textTheme.bodyMedium,),
+                          Text(
+                            s.andMore(report.failures.length - 20),
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
                       ],
                     ],
                   ),
                 ),
               ),
-
               if (_parsed != null && _parsed!.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.lg),
-                const Text('Preview').textTheme.labelLarge,),
+                Text(
+                  s.previewLabel,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 for (final row in _parsed!.take(8))
-                  Card(
+                  AppCard(
+                    padding: EdgeInsets.zero,
                     child: ListTile(
                       dense: true,
                       title: Text(row.name),
-                      subtitle: row.localName == null
-                          ? null
-                          : Text(row.localName!),
-                      trailing:
-                          const Text('₹${row.sellingPrice}/${row.unitId}'),
+                      subtitle:
+                          row.localName == null ? null : Text(row.localName!),
+                      trailing: Text('₹${row.sellingPrice}/${row.unitId}'),
                     ),
                   ),
                 if (_parsed!.length > 8)
                   Padding(
                     padding: const EdgeInsets.all(AppSpacing.sm),
-                    child: const Text('...and ${_parsed!.length - 8} more').textTheme.bodyMedium,),
+                    child: Text(
+                      s.andMore(_parsed!.length - 8),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ),
-
                 const SizedBox(height: AppSpacing.xl),
                 FilledButton(
                   onPressed: _busy ? null : _confirmImport,
-                  child: const Text('Import ${_parsed!.length} products'),
+                  child: Text(s.importProductsCount(_parsed!.length)),
                 ),
               ],
             ],

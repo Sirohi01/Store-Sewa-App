@@ -3,6 +3,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
@@ -11,6 +12,7 @@ import '../../../database/app_database.dart';
 import '../../calculator/domain/business_calculators.dart';
 import '../../inventory/domain/inventory_service.dart';
 import 'reports_screen.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 /// Notes and coins in circulation, largest first — the order a drawer is
 /// actually counted in.
@@ -43,6 +45,7 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
   }
 
   Future<void> _save(CashClosing closing) async {
+    final s = context.s;
     setState(() => _saving = true);
     try {
       final now = DateTime.now();
@@ -67,28 +70,28 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: const Text('Cash closing saved.')),
+        SnackBar(content: Text(s.cashClosingSaved)),
       );
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: const Text('Could not save the closing.')),
+        SnackBar(content: Text(s.couldNotSaveClosing)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     final async = ref.watch(reportBundleProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Cash closing')),
+      appBar: AppBar(title: Text(s.cashClosing)),
       body: SafeArea(
         child: async.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) =>
-              const Center(child: Text("Could not load today's figures.")),
+          error: (_, __) => Center(child: Text(s.couldNotLoadTodaysFigures)),
           data: (bundle) {
             // Only cash matters here. UPI never entered the drawer and khata
             // has not been paid yet, so including either would guarantee a
@@ -112,59 +115,57 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Opening cash',
+                  decoration: InputDecoration(
+                    labelText: s.openingCash,
                     prefixText: '₹ ',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-
-                Card(
+                AppCard(
+                  padding: EdgeInsets.zero,
                   child: Column(
                     children: [
-                      _Row(label: 'Cash sales', value: summary.cashSales),
+                      _Row(label: s.cashSales, value: summary.cashSales),
                       const Divider(height: 1),
                       _Row(
-                        label: 'Cash expenses',
+                        label: s.cashExpenses,
                         value: summary.expenses,
                         negative: true,
                       ),
                       const Divider(height: 1),
                       _Row(
-                        label: 'Expected in drawer',
+                        label: s.expectedInDrawer,
                         value: closing.expectedCash,
                         bold: true,
                       ),
                     ],
                   ),
                 ),
-
                 const SizedBox(height: AppSpacing.xl),
-                const Text('Count the drawer').textTheme.labelLarge,),
+                Text(
+                  s.countTheDrawer,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
                 const SizedBox(height: AppSpacing.sm),
-
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Column(
-                      children: [
-                        for (final note in denominations)
-                          _DenominationRow(
-                            denomination: note,
-                            count: _counts[note] ?? 0,
-                            onChanged: (v) => setState(() {
-                              if (v <= 0) {
-                                _counts.remove(note);
-                              } else {
-                                _counts[note] = v;
-                              }
-                            }),
-                          ),
-                      ],
-                    ),
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    children: [
+                      for (final note in denominations)
+                        _DenominationRow(
+                          denomination: note,
+                          count: _counts[note] ?? 0,
+                          onChanged: (v) => setState(() {
+                            if (v <= 0) {
+                              _counts.remove(note);
+                            } else {
+                              _counts[note] = v;
+                            }
+                          }),
+                        ),
+                    ],
                   ),
                 ),
-
                 const SizedBox(height: AppSpacing.lg),
                 Container(
                   width: double.infinity,
@@ -179,15 +180,17 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
                   ),
                   child: Column(
                     children: [
-                      const Text('Counted ₹${Dec.moneyString(closing.actualCash)}').textTheme.bodyMedium,
+                      Text(
+                        s.countedAmount(Dec.moneyString(closing.actualCash)),
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       FittedBox(
                         child: Text(
                           closing.isBalanced
-                              ? 'BALANCED'
+                              ? s.balanced
                               : '₹${Dec.moneyString(closing.difference.abs())} '
-                                  '${closing.isShort ? 'SHORT' : 'EXTRA'}',
+                                  '${closing.isShort ? s.shortLabel : s.extraLabel}',
                           style: Theme.of(context)
                               .textTheme
                               .displayMedium
@@ -203,7 +206,6 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: AppSpacing.xl),
                 FilledButton(
                   onPressed: _saving ? null : () => _save(closing),
@@ -213,7 +215,7 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
                           height: 22,
                           child: CircularProgressIndicator(strokeWidth: 2.4),
                         )
-                      : const Text('Save closing'),
+                      : Text(s.saveClosing),
                 ),
                 const SizedBox(height: AppSpacing.lg),
               ],
@@ -241,9 +243,12 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         dense: !bold,
-        title: Text(label,
-            style: TextStyle(
-                fontWeight: bold ? FontWeight.w700 : FontWeight.normal,),),
+        title: Text(
+          label,
+          style: TextStyle(
+            fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
+          ),
+        ),
         trailing: Text(
           '${negative ? '- ' : ''}₹${Dec.moneyString(value)}',
           style: TextStyle(
@@ -275,7 +280,7 @@ class _DenominationRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 56,
-            child: const Text('₹$denomination'),),
+            child: Text('₹$denomination'),
           ),
           IconButton(
             onPressed: count == 0 ? null : () => onChanged(count - 1),
@@ -283,9 +288,11 @@ class _DenominationRow extends StatelessWidget {
           ),
           SizedBox(
             width: 40,
-            child: Text('$count',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 17),),
+            child: Text(
+              '$count',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 17),
+            ),
           ),
           IconButton(
             onPressed: () => onChanged(count + 1),

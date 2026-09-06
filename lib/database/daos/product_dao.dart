@@ -96,7 +96,9 @@ class ProductDao extends DatabaseAccessor<AppDatabase> with _$ProductDaoMixin {
             ..where((h) => h.productId.equals(productId))
             ..orderBy([
               (h) => OrderingTerm(
-                  expression: h.changedAt, mode: OrderingMode.desc,),
+                    expression: h.changedAt,
+                    mode: OrderingMode.desc,
+                  ),
             ]))
           .watch();
 

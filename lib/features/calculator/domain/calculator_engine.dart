@@ -175,8 +175,8 @@ class CalculatorEngine {
     if (!grossUnit.isCompatibleWith(tareUnit)) {
       throw IncompatibleUnitException(grossUnit, tareUnit);
     }
-    final netBase =
-        conversions.toBase(gross, grossUnit) - conversions.toBase(tare, tareUnit);
+    final netBase = conversions.toBase(gross, grossUnit) -
+        conversions.toBase(tare, tareUnit);
     if (netBase < Decimal.zero) {
       throw CalculationException('Container weight is more than gross weight.');
     }

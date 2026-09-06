@@ -16,8 +16,9 @@ abstract interface class BillRepository {
     String? notes,
   });
 
-  Stream<List<Bill>> watchBills({DateTime? from, DateTime? to});
-  Future<List<BillItem>> itemsFor(String billId);
+  Stream<List<DbBill>> watchBills({DateTime? from, DateTime? to});
+  Stream<List<DbBill>> watchBillsSince(DateTime from);
+  Future<List<DbBillItem>> itemsFor(String billId);
   Future<void> voidBill(String billId);
 }
 
@@ -142,11 +143,15 @@ class LocalBillRepository implements BillRepository {
   }
 
   @override
-  Stream<List<Bill>> watchBills({DateTime? from, DateTime? to}) =>
+  Stream<List<DbBill>> watchBills({DateTime? from, DateTime? to}) =>
       _db.billingDao.watchBills(from: from, to: to);
 
   @override
-  Future<List<BillItem>> itemsFor(String billId) =>
+  Stream<List<DbBill>> watchBillsSince(DateTime from) =>
+      _db.billingDao.watchBillsSince(from);
+
+  @override
+  Future<List<DbBillItem>> itemsFor(String billId) =>
       _db.billingDao.itemsFor(billId);
 
   @override

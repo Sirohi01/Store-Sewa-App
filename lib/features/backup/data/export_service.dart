@@ -56,8 +56,16 @@ class ExportService {
     final bills = await _db.select(_db.bills).get();
 
     return Csv.encode([
-      ['date', 'bill_number', 'payment', 'subtotal', 'discount', 'gst',
-        'total', 'voided',],
+      [
+        'date',
+        'bill_number',
+        'payment',
+        'subtotal',
+        'discount',
+        'gst',
+        'total',
+        'voided',
+      ],
       for (final b in bills)
         [
           _date(b.createdAt),

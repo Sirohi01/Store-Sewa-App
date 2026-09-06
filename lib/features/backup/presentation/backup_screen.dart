@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
@@ -12,6 +13,7 @@ import '../data/backup_service.dart';
 import '../data/csv_service.dart';
 import '../data/export_service.dart';
 import '../domain/backup_manifest.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 final backupServiceProvider = Provider<BackupService>((ref) {
   final prefs = ref.watch(preferencesProvider);
@@ -51,15 +53,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   Future<void> _createBackup() async {
+    final s = context.s;
     setState(() => _busy = true);
     try {
       final result = await ref.read(backupServiceProvider).create();
       await _refresh();
-      _toast('Backup created — ${result.manifest.totalRows} rows saved.');
+      _toast(s.backupCreated(result.manifest.totalRows));
     } on BackupValidationException catch (e) {
       _toast(e.message);
     } catch (_) {
-      _toast('Could not create the backup.');
+      _toast(s.couldNotCreateBackup);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -69,6 +72,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   /// the overwrite. It replaces every record in the app, and there is no
   /// server copy to fall back on.
   Future<void> _restore(File file) async {
+    final s = context.s;
     final service = ref.read(backupServiceProvider);
 
     BackupManifest manifest;
@@ -83,29 +87,35 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Restore this backup?'),
+        title: Text(s.restoreThisBackupTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Made ${_when(manifest.createdAt)}'),
+            Text(s.madeAt(_when(manifest.createdAt))),
             const SizedBox(height: AppSpacing.sm),
-            Text('${manifest.rowCounts['products'] ?? 0} products, '
-                '${manifest.rowCounts['bills'] ?? 0} bills, '
-                '${manifest.rowCounts['khata_entries'] ?? 0} khata entries'),
+            Text(
+              s.rowCountsSummary(
+                manifest.rowCounts['products'] ?? 0,
+                manifest.rowCounts['bills'] ?? 0,
+                manifest.rowCounts['khata_entries'] ?? 0,
+              ),
+            ),
             const SizedBox(height: AppSpacing.lg),
-            const Text('Everything currently in the app will be replaced.'),
+            Text(
+              s.everythingWillBeReplaced,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Replace my data'),
+            child: Text(s.replaceMyData),
           ),
         ],
       ),
@@ -123,14 +133,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
-          title: const Text('Restore complete'),
-          content: const Text(
-            'Please close and reopen the app to load the restored data.',
-          ),
+          title: Text(s.restoreComplete),
+          content: Text(s.closeReopenHint),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK'),
+              child: Text(s.ok),
             ),
           ],
         ),
@@ -138,13 +146,14 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     } on BackupValidationException catch (e) {
       _toast(e.message);
     } catch (_) {
-      _toast('Restore failed. Your data was not changed.');
+      _toast(s.restoreFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _exportProductsCsv() async {
+    final s = context.s;
     setState(() => _busy = true);
     try {
       final products = await ref.read(productRepositoryProvider).search('');
@@ -169,10 +178,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'Products export',
+        text: s.productsExportText,
       );
     } catch (_) {
-      _toast('Could not export products.');
+      _toast(s.couldNotExportProducts);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -180,6 +189,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   /// Writes one CSV per table and hands the whole set to the share sheet.
   Future<void> _exportEverything() async {
+    final s = context.s;
     setState(() => _busy = true);
     try {
       final exports =
@@ -195,10 +205,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
       await Share.shareXFiles(
         files,
-        text: 'Shop data export',
+        text: s.shopDataExportText,
       );
     } catch (_) {
-      _toast('Could not export the data.');
+      _toast(s.couldNotExportData);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -210,18 +220,19 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     return Scaffold(
-      appBar: AppBar(title: const Text('Backup & data')),
+      appBar: AppBar(title: Text(s.backupAndData)),
       body: SafeArea(
         child: Stack(
           children: [
             ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
-                Card(
+                AppCard(
                   color: context.tone.surface(AppTone.warning),
                   child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    padding: EdgeInsets.zero,
                     child: Row(
                       children: [
                         Icon(
@@ -229,12 +240,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                           color: context.tone.content(AppTone.warning),
                         ),
                         const SizedBox(width: AppSpacing.md),
-                        const Expanded(
-                          child: Text(
-                            'This app keeps everything on this phone only. '
-                            'If the phone is lost, so is the data — unless a '
-                            'backup is shared somewhere safe.',
-                          ),
+                        Expanded(
+                          child: Text(s.phoneOnlyWarning),
                         ),
                       ],
                     ),
@@ -244,42 +251,47 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : _createBackup,
                   icon: const Icon(Icons.save_outlined),
-                  label: const Text('Create backup now'),
+                  label: Text(s.createBackupNow),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _exportProductsCsv,
                   icon: const Icon(Icons.table_view_outlined),
-                  label: const Text('Export products as CSV'),
+                  label: Text(s.exportProductsAsCsv),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _exportEverything,
                   icon: const Icon(Icons.folder_open_outlined),
-                  label: const Text('Export all data as CSV'),
+                  label: Text(s.exportAllDataAsCsv),
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                const Text('Saved backups').textTheme.labelLarge,
+                Text(
+                  s.savedBackups,
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 if (_backups.isEmpty)
-                  const Card(
+                  AppCard(
+                    padding: EdgeInsets.zero,
                     child: ListTile(
-                      title: const Text('No backups yet'),
-                      subtitle:
-                          const Text('Create one, then share it to keep it safe.'),
+                      title: Text(s.noBackupsYet),
+                      subtitle: Text(s.createOneShareHint),
                     ),
                   )
                 else
                   for (final file in _backups)
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Card(
+                      child: AppCard(
+                        padding: EdgeInsets.zero,
                         child: ListTile(
                           leading: const Icon(Icons.folder_zip_outlined),
                           title: Text(p.basename(file.path)),
                           subtitle: Text(
-                            '${(file.lengthSync() / 1024).toStringAsFixed(0)} KB',
+                            s.kbSize(
+                              (file.lengthSync() / 1024).toStringAsFixed(0),
+                            ),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -290,7 +302,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                                     ? null
                                     : () => Share.shareXFiles(
                                           [XFile(file.path)],
-                                          text: 'Pramod Kirana backup',
+                                          text: s.backupShareText(s.appName),
                                         ),
                               ),
                               IconButton(

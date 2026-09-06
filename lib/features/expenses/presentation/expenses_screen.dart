@@ -3,18 +3,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
 import '../../../core/utils/decimal_x.dart';
+import '../../../core/utils/safe_dispose.dart';
 import '../../../database/app_database.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 const expenseCategories = [
-  'Transport', 'Electricity', 'Rent', 'Salary',
-  'Maintenance', 'Tea/Food', 'Purchase', 'Miscellaneous',
+  'Transport',
+  'Electricity',
+  'Rent',
+  'Salary',
+  'Maintenance',
+  'Tea/Food',
+  'Purchase',
+  'Miscellaneous',
 ];
 
-final expensesProvider = StreamProvider.autoDispose<List<Expense>>(
+final expensesProvider = StreamProvider.autoDispose<List<DbExpense>>(
   (ref) => ref.watch(databaseProvider).inventoryDao.watchExpenses(),
 );
 
@@ -23,36 +32,26 @@ class ExpensesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
     final async = ref.watch(expensesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Expenses')),
+      appBar: AppBar(title: Text(s.expenses)),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab_expenses',
         onPressed: () => _addExpense(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('Expense'),
+        label: Text(s.expense),
       ),
       body: SafeArea(
         child: async.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) =>
-              const Center(child: const Text('Could not load expenses.')),
+          error: (_, __) => Center(child: Text(s.couldNotLoadExpenses)),
           data: (expenses) {
             if (expenses.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.receipt_outlined,
-                          size: 56, color: context.tone.faint,),
-                      const SizedBox(height: AppSpacing.lg),
-                      const Text('No expenses recorded yet.'),
-                    ],
-                  ),
-                ),
+              return AppEmptyState(
+                icon: Icons.receipt_outlined,
+                title: s.noExpensesYet,
               );
             }
 
@@ -71,19 +70,26 @@ class ExpensesScreen extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Card(
+                  child: AppCard(
                     color: context.tone.surface(AppTone.warning),
                     child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      padding: EdgeInsets.zero,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('This month').textTheme.titleMedium,),
-                          const Text('₹${Dec.moneyString(monthTotal)}')
+                          Text(
+                            s.thisMonth,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            '₹${Dec.moneyString(monthTotal)}',
+                            style: Theme.of(context)
                                 .textTheme
                                 .displayMedium
                                 ?.copyWith(
-                                    fontSize: 30, color: context.tone.content(AppTone.warning),),
+                                  fontSize: 30,
+                                  color: context.tone.content(AppTone.warning),
+                                ),
                           ),
                         ],
                       ),
@@ -93,17 +99,23 @@ class ExpensesScreen extends ConsumerWidget {
                 Expanded(
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg, 0, AppSpacing.lg, 96,),
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      96,
+                    ),
                     itemCount: expenses.length,
                     separatorBuilder: (_, __) =>
                         const SizedBox(height: AppSpacing.sm),
                     itemBuilder: (context, i) {
                       final e = expenses[i];
-                      return Card(
+                      return AppCard(
+                        padding: EdgeInsets.zero,
                         child: ListTile(
                           shape: const RoundedRectangleBorder(
-                              borderRadius: AppRadius.md,),
-                          title: Text(e.category),
+                            borderRadius: AppRadius.md,
+                          ),
+                          title: Text(s.categoryLabel(e.category)),
                           subtitle: Text(
                             '${e.occurredAt.day}/${e.occurredAt.month}/${e.occurredAt.year}'
                             '${e.note == null ? '' : ' · ${e.note}'}',
@@ -111,7 +123,9 @@ class ExpensesScreen extends ConsumerWidget {
                           trailing: Text(
                             '₹${Dec.moneyString(e.amount)}',
                             style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700,),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           onLongPress: () async {
                             await ref
@@ -133,6 +147,7 @@ class ExpensesScreen extends ConsumerWidget {
   }
 
   Future<void> _addExpense(BuildContext context, WidgetRef ref) async {
+    final s = context.s;
     final amount = TextEditingController();
     final note = TextEditingController();
     var category = expenseCategories.first;
@@ -149,15 +164,17 @@ class ExpensesScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('New expense').textTheme.titleLarge,),
+                Text(s.newExpense, style: Theme.of(ctx).textTheme.titleLarge),
                 const SizedBox(height: AppSpacing.lg),
                 TextField(
                   controller: amount,
                   autofocus: true,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                      labelText: 'Amount', prefixText: '₹ ',),
+                  decoration: InputDecoration(
+                    labelText: s.amount,
+                    prefixText: '₹ ',
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Wrap(
@@ -165,18 +182,16 @@ class ExpensesScreen extends ConsumerWidget {
                   children: [
                     for (final c in expenseCategories)
                       ChoiceChip(
-                        label: Text(c),
+                        label: Text(s.categoryLabel(c)),
                         selected: category == c,
-                        onSelected: (_) =>
-                            setSheetState(() => category = c),
+                        onSelected: (_) => setSheetState(() => category = c),
                       ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
                 TextField(
                   controller: note,
-                  decoration:
-                      const InputDecoration(labelText: '₹$note'Optional),
+                  decoration: InputDecoration(labelText: s.noteOptional),
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 FilledButton(
@@ -185,23 +200,21 @@ class ExpensesScreen extends ConsumerWidget {
                     if (value == null || value <= Decimal.zero) return;
 
                     final now = DateTime.now();
-                    await ref
-                        .read(databaseProvider)
-                        .inventoryDao
-                        .addExpense(
+                    await ref.read(databaseProvider).inventoryDao.addExpense(
                           ExpensesCompanion.insert(
                             id: 'exp_${now.microsecondsSinceEpoch}',
                             amount: value,
                             category: category,
                             note: Value(
-                                note.text.trim().isEmpty ? null : note.text,),
+                              note.text.trim().isEmpty ? null : note.text,
+                            ),
                             occurredAt: now,
                             createdAt: now,
                           ),
                         );
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
-                  child: const Text('Save'),
+                  child: Text(s.save),
                 ),
                 const SizedBox(height: AppSpacing.lg),
               ],
@@ -211,7 +224,6 @@ class ExpensesScreen extends ConsumerWidget {
       ),
     );
 
-    amount.dispose();
-    note.dispose();
+    disposeAfterClose([amount, note]);
   }
 }

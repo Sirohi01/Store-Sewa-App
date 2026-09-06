@@ -24,7 +24,8 @@ void main() {
       expect(l.costPerUnit(), d('50.00'));
     });
 
-    test('cost per base unit stays unrounded so it multiplies back exactly', () {
+    test('cost per base unit stays unrounded so it multiplies back exactly',
+        () {
       final l = line('3', Units.kilogram, '1000');
       // Rs 1000 over 3000 g. Rounding here would not reproduce Rs 1000.
       expect(Dec.money(l.costPerBase * l.baseQuantity), d('1000.00'));
@@ -105,7 +106,9 @@ void main() {
     test('a 15% margin on Rs 50 cost sells at Rs 58.82, not Rs 57.50', () {
       expect(
         service.suggestedSellingRate(
-            costPerUnit: d('50'), marginPercent: d('15'),),
+          costPerUnit: d('50'),
+          marginPercent: d('15'),
+        ),
         d('58.82'),
       );
     });
@@ -113,7 +116,9 @@ void main() {
     test('a zero margin sells at cost', () {
       expect(
         service.suggestedSellingRate(
-            costPerUnit: d('50'), marginPercent: Decimal.zero,),
+          costPerUnit: d('50'),
+          marginPercent: Decimal.zero,
+        ),
         d('50.00'),
       );
     });
@@ -121,7 +126,9 @@ void main() {
     test('a 100% margin is impossible and is rejected', () {
       expect(
         () => service.suggestedSellingRate(
-            costPerUnit: d('50'), marginPercent: d('100'),),
+          costPerUnit: d('50'),
+          marginPercent: d('100'),
+        ),
         throwsA(isA<ArgumentError>()),
       );
     });

@@ -144,8 +144,12 @@ void main() {
   });
 
   group('top products', () {
-    SoldItemRecord item(String name, String qty, String total,
-            {int daysAgo = 0,}) =>
+    SoldItemRecord item(
+      String name,
+      String qty,
+      String total, {
+      int daysAgo = 0,
+    }) =>
         SoldItemRecord(
           productId: name,
           productName: name,

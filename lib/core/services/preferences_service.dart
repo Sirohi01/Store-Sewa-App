@@ -28,6 +28,20 @@ class PreferencesService {
   static const _kKeepAwake = 'pref.keepScreenAwake';
   static const _kDefaultPayment = 'pref.defaultPayment';
   static const _kGstEnabled = 'pref.gstEnabled';
+  static const _kAppLockEnabled = 'pref.appLockEnabled';
+  static const _kPinHash = 'pref.pinHash';
+  static const _kBiometricEnabled = 'pref.biometricEnabled';
+  static const _kLowStockAlertsEnabled = 'pref.lowStockAlertsEnabled';
+  static const _kBackupReminderEnabled = 'pref.backupReminderEnabled';
+  static const _kKhataReminderEnabled = 'pref.khataReminderEnabled';
+  static const _kLastBackupAt = 'pref.lastBackupAt';
+  static const _kLastLowStockNotifiedDate = 'pref.lastLowStockNotifiedDate';
+  static const _kLastKhataNotifiedDate = 'pref.lastKhataNotifiedDate';
+  static const _kLastBackupReminderNotifiedDate =
+      'pref.lastBackupReminderNotifiedDate';
+  static const _kThermalPrinterMac = 'pref.thermalPrinterMac';
+  static const _kThermalPrinterName = 'pref.thermalPrinterName';
+  static const _kTodaysOffer = 'pref.todaysOffer';
 
   /// Stored as a single tag like `en`, `hi` or `hi_Latn`.
   String get languageTag => _prefs.getString(_kLanguage) ?? 'hi_Latn';
@@ -99,6 +113,85 @@ class PreferencesService {
     if (upiId != null) await _prefs.setString('shop.upi', upiId);
     await setShopConfigured(true);
   }
+
+  // --- App lock ---
+  bool get appLockEnabled => _prefs.getBool(_kAppLockEnabled) ?? false;
+  Future<void> setAppLockEnabled(bool v) => _prefs.setBool(_kAppLockEnabled, v);
+
+  /// A salted hash, never the PIN itself — see [PinService].
+  String? get pinHash => _prefs.getString(_kPinHash);
+  Future<void> setPinHash(String? hash) => hash == null
+      ? _prefs.remove(_kPinHash)
+      : _prefs.setString(_kPinHash, hash);
+
+  bool get biometricEnabled => _prefs.getBool(_kBiometricEnabled) ?? false;
+  Future<void> setBiometricEnabled(bool v) =>
+      _prefs.setBool(_kBiometricEnabled, v);
+
+  // --- Reminders ---
+  bool get lowStockAlertsEnabled =>
+      _prefs.getBool(_kLowStockAlertsEnabled) ?? true;
+  Future<void> setLowStockAlertsEnabled(bool v) =>
+      _prefs.setBool(_kLowStockAlertsEnabled, v);
+
+  bool get backupReminderEnabled =>
+      _prefs.getBool(_kBackupReminderEnabled) ?? true;
+  Future<void> setBackupReminderEnabled(bool v) =>
+      _prefs.setBool(_kBackupReminderEnabled, v);
+
+  bool get khataReminderEnabled =>
+      _prefs.getBool(_kKhataReminderEnabled) ?? true;
+  Future<void> setKhataReminderEnabled(bool v) =>
+      _prefs.setBool(_kKhataReminderEnabled, v);
+
+  DateTime? get lastBackupAt {
+    final iso = _prefs.getString(_kLastBackupAt);
+    return iso == null ? null : DateTime.tryParse(iso);
+  }
+
+  Future<void> setLastBackupAt(DateTime at) =>
+      _prefs.setString(_kLastBackupAt, at.toIso8601String());
+
+  // --- Reminder throttling: each stores a 'yyyy-MM-dd' key so a reminder
+  // fires at most once a day no matter how many times the app is opened. ---
+  String? get lastLowStockNotifiedDate =>
+      _prefs.getString(_kLastLowStockNotifiedDate);
+  Future<void> setLastLowStockNotifiedDate(String dateKey) =>
+      _prefs.setString(_kLastLowStockNotifiedDate, dateKey);
+
+  String? get lastKhataNotifiedDate =>
+      _prefs.getString(_kLastKhataNotifiedDate);
+  Future<void> setLastKhataNotifiedDate(String dateKey) =>
+      _prefs.setString(_kLastKhataNotifiedDate, dateKey);
+
+  String? get lastBackupReminderNotifiedDate =>
+      _prefs.getString(_kLastBackupReminderNotifiedDate);
+  Future<void> setLastBackupReminderNotifiedDate(String dateKey) =>
+      _prefs.setString(_kLastBackupReminderNotifiedDate, dateKey);
+
+  // --- Paired Bluetooth thermal receipt printer ---
+  String? get thermalPrinterMac => _prefs.getString(_kThermalPrinterMac);
+  String? get thermalPrinterName => _prefs.getString(_kThermalPrinterName);
+
+  Future<void> setThermalPrinter({
+    required String macAddress,
+    required String name,
+  }) async {
+    await _prefs.setString(_kThermalPrinterMac, macAddress);
+    await _prefs.setString(_kThermalPrinterName, name);
+  }
+
+  Future<void> clearThermalPrinter() async {
+    await _prefs.remove(_kThermalPrinterMac);
+    await _prefs.remove(_kThermalPrinterName);
+  }
+
+  // --- Today's offer, shown on the customer-facing offer board ---
+  String? get todaysOffer => _prefs.getString(_kTodaysOffer);
+  Future<void> setTodaysOffer(String? text) =>
+      (text == null || text.trim().isEmpty)
+          ? _prefs.remove(_kTodaysOffer)
+          : _prefs.setString(_kTodaysOffer, text.trim());
 
   Future<void> clearAll() => _prefs.clear();
 }

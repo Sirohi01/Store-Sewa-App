@@ -35,9 +35,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final s = context.s;
 
     final pages = [
-      (icon: Icons.calculate_outlined, title: s.onboardFastTitle, body: s.onboardFastBody),
-      (icon: Icons.storefront_outlined, title: s.onboardManageTitle, body: s.onboardManageBody),
-      (icon: Icons.wifi_off_outlined, title: s.onboardOfflineTitle, body: s.onboardOfflineBody),
+      (
+        icon: Icons.calculate_outlined,
+        tone: AppTone.brand,
+        title: s.onboardFastTitle,
+        body: s.onboardFastBody,
+      ),
+      (
+        icon: Icons.storefront_outlined,
+        tone: AppTone.success,
+        title: s.onboardManageTitle,
+        body: s.onboardManageBody,
+      ),
+      (
+        icon: Icons.wifi_off_outlined,
+        tone: AppTone.warning,
+        title: s.onboardOfflineTitle,
+        body: s.onboardOfflineBody,
+      ),
     ];
 
     final isLast = _page == pages.length - 1;
@@ -53,7 +68,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 child: TextButton(onPressed: _finish, child: Text(s.skip)),
               ),
             ),
-
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
@@ -63,26 +77,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   final page = pages[i];
                   return Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xl,),
+                      horizontal: AppSpacing.xl,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
-                          width: 132,
-                          height: 132,
+                          width: 150,
+                          height: 150,
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: context.tone.surface(AppTone.brand),
+                            color: context.tone.surface(page.tone),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(page.icon,
-                              size: 62, color: AppColors.primary,),
+                          child: Icon(
+                            page.icon,
+                            size: 66,
+                            color: context.tone.content(page.tone),
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.xxl),
                         Text(
                           page.title,
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.displayMedium
-                              ?.copyWith(fontSize: 30),
+                          style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Text(
@@ -96,7 +114,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 },
               ),
             ),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -104,19 +121,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   AnimatedContainer(
                     duration: AppDurations.fast,
                     margin: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs,),
-                    width: i == _page ? 22 : 8,
+                      horizontal: AppSpacing.xs,
+                    ),
+                    width: i == _page ? 26 : 8,
                     height: 8,
                     decoration: BoxDecoration(
                       color: i == _page
-                          ? AppColors.primary
+                          ? Theme.of(context).colorScheme.primary
                           : Theme.of(context).dividerColor,
-                      borderRadius: AppRadius.sm,
+                      borderRadius: AppRadius.pill,
                     ),
                   ),
               ],
             ),
-
             Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: FilledButton(

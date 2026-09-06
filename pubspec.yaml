@@ -33,6 +33,17 @@ dependencies:
   crypto: ^3.0.3
   share_plus: ^10.0.2
   file_picker: ^8.1.2
+  mobile_scanner: ^6.0.11
+  barcode: ^2.2.9
+  pdf: ^3.11.3
+  printing: ^5.14.3
+  flutter_local_notifications: ^19.5.0
+  timezone: ^0.10.1
+  local_auth: ^2.3.0
+  url_launcher: ^6.3.2
+  permission_handler: 11.3.1
+  print_bluetooth_thermal: ^1.2.1
+  esc_pos_utils_plus: ^2.0.4
 
 dev_dependencies:
   flutter_test:
@@ -40,8 +51,15 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   drift_dev: ^2.18.0
   build_runner: ^2.4.11
+  flutter_launcher_icons: ^0.14.2
 
 flutter:
   uses-material-design: true
   assets:
     - assets/branding/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/branding/app_icon.png"
+  min_sdk_android: 23

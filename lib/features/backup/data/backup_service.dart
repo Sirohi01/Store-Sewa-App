@@ -33,7 +33,9 @@ class BackupService {
   static const _preferencesName = 'preferences.json';
 
   /// Writes a versioned archive containing the database and preferences.
-  Future<BackupResult> create({Map<String, Object?> preferences = const {}}) async {
+  Future<BackupResult> create({
+    Map<String, Object?> preferences = const {},
+  }) async {
     // Without this, the copied file can be missing every transaction still
     // sitting in the write-ahead log — a backup that opens fine and silently
     // lacks today's sales.
@@ -59,13 +61,23 @@ class BackupService {
     );
 
     final archive = Archive()
-      ..addFile(ArchiveFile(
-          _manifestName, manifest.encode().length, utf8.encode(manifest.encode()),),)
+      ..addFile(
+        ArchiveFile(
+          _manifestName,
+          manifest.encode().length,
+          utf8.encode(manifest.encode()),
+        ),
+      )
       ..addFile(ArchiveFile(_databaseName, bytes.length, bytes));
 
     final prefsJson = jsonEncode(preferences);
-    archive.addFile(ArchiveFile(
-        _preferencesName, prefsJson.length, utf8.encode(prefsJson),),);
+    archive.addFile(
+      ArchiveFile(
+        _preferencesName,
+        prefsJson.length,
+        utf8.encode(prefsJson),
+      ),
+    );
 
     final outDir = await getApplicationDocumentsDirectory();
     final file = File(p.join(outDir.path, _fileName(manifest.createdAt)));
@@ -79,7 +91,9 @@ class BackupService {
   Future<BackupManifest> inspect(File archiveFile) async {
     final archive = ZipDecoder().decodeBytes(await archiveFile.readAsBytes());
     final manifestEntry = _entry(archive, _manifestName);
-    return BackupManifest.decode(utf8.decode(manifestEntry.content as List<int>));
+    return BackupManifest.decode(
+      utf8.decode(manifestEntry.content as List<int>),
+    );
   }
 
   /// Validates, then replaces the live database.
@@ -90,8 +104,9 @@ class BackupService {
   Future<BackupManifest> restore(File archiveFile) async {
     final archive = ZipDecoder().decodeBytes(await archiveFile.readAsBytes());
 
-    final manifest =
-        BackupManifest.decode(utf8.decode(_entry(archive, _manifestName).content as List<int>));
+    final manifest = BackupManifest.decode(
+      utf8.decode(_entry(archive, _manifestName).content as List<int>),
+    );
     final dbBytes = _entry(archive, _databaseName).content as List<int>;
 
     manifest.validateForRestore(

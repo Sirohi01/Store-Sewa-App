@@ -60,10 +60,8 @@ class NumericKeypad extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Height adapts to the available space rather than a fixed value, so
-        // small phones do not overflow and large ones do not waste room.
-        final keyHeight =
-            (constraints.maxHeight / rows.length - AppSpacing.sm).clamp(40.0, 76.0);
+        final keyHeight = (constraints.maxHeight / rows.length - AppSpacing.sm)
+            .clamp(40.0, 76.0);
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -80,7 +78,8 @@ class NumericKeypad extends StatelessWidget {
                         Expanded(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.xs,),
+                              horizontal: AppSpacing.xs,
+                            ),
                             child: key,
                           ),
                         ),
@@ -105,7 +104,12 @@ class NumericKeypad extends StatelessWidget {
     VoidCallback? onLongPress,
     _KeyTone tone = _KeyTone.normal,
   }) =>
-      _KeypadKey(tone: tone, onTap: onTap, onLongPress: onLongPress, child: child);
+      _KeypadKey(
+        tone: tone,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: child,
+      );
 }
 
 enum _KeyTone { normal, utility }

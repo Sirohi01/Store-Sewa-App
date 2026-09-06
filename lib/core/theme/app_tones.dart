@@ -42,9 +42,11 @@ class ToneColors {
         AppTone.brand => _isDark ? AppColors.primaryLight : AppColors.primary,
         // The light-mode success and danger values are tuned for white
         // backgrounds and go muddy on dark. These are lifted equivalents.
-        AppTone.success => _isDark ? const Color(0xFF4ECB8D) : AppColors.success,
+        AppTone.success =>
+          _isDark ? const Color(0xFF4ECB8D) : AppColors.success,
         AppTone.danger => _isDark ? const Color(0xFFF07167) : AppColors.danger,
-        AppTone.warning => _isDark ? const Color(0xFFE0A93C) : AppColors.warning,
+        AppTone.warning =>
+          _isDark ? const Color(0xFFE0A93C) : AppColors.warning,
       };
 
   Color get muted => _isDark ? AppColors.darkInkMuted : AppColors.inkMuted;

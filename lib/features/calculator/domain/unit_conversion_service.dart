@@ -25,8 +25,10 @@ class ProductConversion {
 /// The only class permitted to convert between units. Screens, widgets and
 /// repositories call this; they never multiply factors themselves.
 class UnitConversionService {
-  UnitConversionService(this.registry, {List<ProductConversion> bridges = const []})
-      : _bridges = bridges;
+  UnitConversionService(
+    this.registry, {
+    List<ProductConversion> bridges = const [],
+  }) : _bridges = bridges;
 
   final UnitRegistry registry;
   final List<ProductConversion> _bridges;

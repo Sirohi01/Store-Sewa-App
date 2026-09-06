@@ -122,8 +122,10 @@ class InventoryService {
       );
 
   /// Inventory valuation from on-hand base quantities and per-base rates.
-  Decimal stockValue(Map<String, Decimal> baseQuantities,
-      Map<String, Decimal> pricePerBase,) {
+  Decimal stockValue(
+    Map<String, Decimal> baseQuantities,
+    Map<String, Decimal> pricePerBase,
+  ) {
     var total = Decimal.zero;
     baseQuantities.forEach((productId, qty) {
       final rate = pricePerBase[productId];

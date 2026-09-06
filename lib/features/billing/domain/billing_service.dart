@@ -94,7 +94,8 @@ class BillingService {
     final discount = lineDiscounts + (billDiscount ?? Decimal.zero);
     final afterDiscount = subtotal - discount;
 
-    if (gstMode == GstMode.none || gstPercent == null ||
+    if (gstMode == GstMode.none ||
+        gstPercent == null ||
         gstPercent == Decimal.zero) {
       return BillTotals(
         subtotal: Dec.money(subtotal),

@@ -204,7 +204,10 @@ class BusinessCalculators {
     );
   }
 
-  ChangeResult change({required Decimal billAmount, required Decimal received}) =>
+  ChangeResult change({
+    required Decimal billAmount,
+    required Decimal received,
+  }) =>
       ChangeResult(
         billAmount: Dec.money(billAmount),
         received: Dec.money(received),

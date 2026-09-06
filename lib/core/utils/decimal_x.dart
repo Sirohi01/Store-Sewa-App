@@ -52,8 +52,7 @@ class Dec {
   static Decimal money(Decimal v) => round(v, moneyScale);
 
   /// Formats as a plain rupee string without the symbol, e.g. `24.50`.
-  static String moneyString(Decimal v) =>
-      money(v).toStringAsFixed(moneyScale);
+  static String moneyString(Decimal v) => money(v).toStringAsFixed(moneyScale);
 
   /// Trims trailing zeros for measurement display: 214.000 -> "214".
   static String trim(Decimal v, {int maxScale = 3}) {

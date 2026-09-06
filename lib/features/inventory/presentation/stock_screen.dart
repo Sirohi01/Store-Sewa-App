@@ -3,14 +3,17 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../database/app_database.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
 import '../../../core/utils/decimal_x.dart';
+import '../../../core/utils/safe_dispose.dart';
 import '../../calculator/presentation/calculator_controller.dart';
 import '../../products/domain/product.dart';
 import '../domain/inventory_service.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 final trackedProductsProvider = StreamProvider.autoDispose<List<Product>>(
   (ref) => ref.watch(productRepositoryProvider).watchActive().map(
@@ -30,33 +33,35 @@ class _StockScreenState extends ConsumerState<StockScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     final async = ref.watch(trackedProductsProvider);
     final registry = ref.watch(unitRegistryProvider);
     const service = InventoryService();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Stock')),
+      appBar: AppBar(title: Text(s.stock)),
       body: SafeArea(
         child: async.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => const Center(child: const Text('Could not load stock.')),
+          error: (_, __) => Center(child: Text(s.couldNotLoadStock)),
           data: (all) {
             final low = all
-                .where((p) => service.isLowStock(
-                      currentBaseQuantity: p.currentBaseStock ?? Decimal.zero,
-                      minimumBaseQuantity: p.minimumBaseStock,
-                    ),)
+                .where(
+                  (p) => service.isLowStock(
+                    currentBaseQuantity: p.currentBaseStock ?? Decimal.zero,
+                    minimumBaseQuantity: p.minimumBaseStock,
+                  ),
+                )
                 .toList();
 
             final shown = _lowOnly ? low : all;
 
             if (all.isEmpty) {
-              return const Center(
+              return Center(
                 child: Padding(
-                  padding: EdgeInsets.all(AppSpacing.xl),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Text(
-                    'No product has stock tracking on.\n'
-                    'Turn it on while editing a product.',
+                    s.noStockTrackingHint,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -70,15 +75,16 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Card(
+                        child: AppCard(
+                          padding: EdgeInsets.zero,
                           color: low.isEmpty
                               ? context.tone.surface(AppTone.success)
                               : context.tone.surface(AppTone.danger),
                           child: ListTile(
                             title: Text(
                               low.isEmpty
-                                  ? 'All stock is fine'
-                                  : '${low.length} item${low.length == 1 ? '' : 's'} low',
+                                  ? s.allStockFine
+                                  : s.itemsLow(low.length),
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 color: low.isEmpty
@@ -99,11 +105,14 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                     ],
                   ),
                 ),
-
                 Expanded(
                   child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0,
-                        AppSpacing.lg, AppSpacing.xl,),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.xl,
+                    ),
                     itemCount: shown.length,
                     separatorBuilder: (_, __) =>
                         const SizedBox(height: AppSpacing.sm),
@@ -116,16 +125,19 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                         minimumBaseQuantity: p.minimumBaseStock,
                       );
 
-                      return Card(
+                      return AppCard(
+                        padding: EdgeInsets.zero,
                         child: ListTile(
                           shape: const RoundedRectangleBorder(
-                              borderRadius: AppRadius.md,),
+                            borderRadius: AppRadius.md,
+                          ),
                           title: Text(p.name),
                           subtitle: p.minimumBaseStock == null
                               ? null
                               : Text(
-                                  'Alert below '
-                                  '${Dec.trim(Dec.div(p.minimumBaseStock!, unit.factor))} ${unit.code}',
+                                  s.alertBelow(
+                                    '${Dec.trim(Dec.div(p.minimumBaseStock!, unit.factor))} ${unit.code}',
+                                  ),
                                 ),
                           trailing: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -138,16 +150,24 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: isLow ? context.tone.content(AppTone.danger) : null,
+                                  color: isLow
+                                      ? context.tone.content(AppTone.danger)
+                                      : null,
                                 ),
                               ),
                               if (isLow)
-                                const Text('Low'),
-                                        fontSize: 12,),),
+                                Text(
+                                  s.low,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
                             ],
                           ),
-                          onTap: () => _adjust(context, p, unit.factor,
-                              unit.code,),
+                          onTap: () => _adjust(
+                            context,
+                            p,
+                            unit.factor,
+                            unit.code,
+                          ),
                         ),
                       );
                     },
@@ -161,12 +181,13 @@ class _StockScreenState extends ConsumerState<StockScreen> {
     );
   }
 
-  /// Records a movement rather than overwriting the stock number.
-  ///
-  /// Every change to stock leaves a row in the movement log, so the question
-  /// "why is this 3 kg short" always has an answer.
-  Future<void> _adjust(BuildContext context, Product product,
-      Decimal unitFactor, String unitCode,) async {
+  Future<void> _adjust(
+    BuildContext context,
+    Product product,
+    Decimal unitFactor,
+    String unitCode,
+  ) async {
+    final s = context.s;
     final quantity = TextEditingController();
     var type = StockMovementType.purchase;
 
@@ -182,8 +203,10 @@ class _StockScreenState extends ConsumerState<StockScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(product.name,
-                    style: Theme.of(ctx).textTheme.titleLarge,),
+                Text(
+                  product.name,
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
                 const SizedBox(height: AppSpacing.lg),
                 Wrap(
                   spacing: AppSpacing.sm,
@@ -196,7 +219,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                       StockMovementType.saleReturn,
                     ])
                       ChoiceChip(
-                        label: Text(_label(t)),
+                        label: Text(_label(s, t)),
                         selected: type == t,
                         onSelected: (_) => setSheetState(() => type = t),
                       ),
@@ -209,7 +232,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
-                    labelText: 'Quantity',
+                    labelText: s.quantity,
                     suffixText: unitCode,
                   ),
                 ),
@@ -230,12 +253,12 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                             signedBaseQuantity:
                                 base * Decimal.fromInt(type.sign),
                             occurredAt: now,
-                            note: Value(_label(type)),
+                            note: Value(_label(s, type)),
                           ),
                         );
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
-                  child: const Text('Record'),
+                  child: Text(s.record),
                 ),
                 const SizedBox(height: AppSpacing.lg),
               ],
@@ -245,15 +268,15 @@ class _StockScreenState extends ConsumerState<StockScreen> {
       ),
     );
 
-    quantity.dispose();
+    disposeAfterClose([quantity]);
   }
 
-  String _label(StockMovementType t) => switch (t) {
-        StockMovementType.purchase => 'Stock in',
-        StockMovementType.damage => 'Damaged',
-        StockMovementType.wastage => 'Wastage',
-        StockMovementType.personalUse => 'Personal use',
-        StockMovementType.saleReturn => 'Return',
+  String _label(AppStrings s, StockMovementType t) => switch (t) {
+        StockMovementType.purchase => s.stockIn,
+        StockMovementType.damage => s.damaged,
+        StockMovementType.wastage => s.wastage,
+        StockMovementType.personalUse => s.personalUse,
+        StockMovementType.saleReturn => s.returnMovement,
         _ => t.name,
       };
 }

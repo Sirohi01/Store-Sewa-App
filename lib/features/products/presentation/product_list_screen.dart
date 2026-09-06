@@ -7,6 +7,7 @@ import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../../calculator/presentation/calculator_controller.dart';
 import '../../calculator/presentation/calculator_screen.dart';
 import '../domain/product.dart';
@@ -61,7 +62,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
         heroTag: 'fab_products',
         onPressed: () => _openEditor(),
         icon: const Icon(Icons.add),
-        label: const Text('New'),
+        label: Text(s.newLabel),
       ),
       body: SafeArea(
         child: Column(
@@ -87,7 +88,6 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                 ),
               ),
             ),
-
             Expanded(
               child: FutureBuilder<List<Product>>(
                 // Search hits the indexed searchIndex column, which already
@@ -101,62 +101,77 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                   final products = snapshot.data ?? const <Product>[];
                   if (products.isEmpty) {
                     return _EmptyState(
-                      title: _query.isEmpty ? s.noProducts : 'No matches',
+                      title: _query.isEmpty ? s.noProducts : s.noMatches,
                       hint: _query.isEmpty
                           ? s.noProductsHint
-                          : 'Try a different name or spelling.',
+                          : s.tryDifferentSpelling,
                     );
                   }
 
                   return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0,
-                        AppSpacing.lg, AppSpacing.xl,),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page,
+                      0,
+                      AppSpacing.page,
+                      AppSpacing.xxl,
+                    ),
                     itemCount: products.length,
                     separatorBuilder: (_, __) =>
                         const SizedBox(height: AppSpacing.sm),
                     itemBuilder: (context, i) {
                       final p = products[i];
-                      return Card(
-                        child: ListTile(
-                          shape: const RoundedRectangleBorder(
-                              borderRadius: AppRadius.md,),
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.lg,
-                              vertical: AppSpacing.sm,),
-                          title: Text(p.name,
-                              style:
-                                  Theme.of(context).textTheme.titleMedium,),
-                          subtitle:
-                              p.localName == null ? null : Text(p.localName!),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '₹${p.sellingPrice}',
-                                style: const TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 16,
-                                ),
+                      return AppCard(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.sm,
+                          AppSpacing.sm,
+                          AppSpacing.sm,
+                        ),
+                        onTap: () => _openCalculator(p),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    p.name,
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                  if (p.localName != null)
+                                    Text(
+                                      p.localName!,
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                ],
                               ),
-                              IconButton(
-                                icon: Icon(
-                                  p.isFavorite
-                                      ? Icons.star
-                                      : Icons.star_border,
-                                  color: p.isFavorite
-                                      ? context.tone.content(AppTone.warning)
-                                      : context.tone.faint,
-                                ),
-                                onPressed: () async {
-                                  await repo.setFavorite(p.id, !p.isFavorite);
-                                  if (mounted) setState(() {});
-                                },
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            TonePill(label: '₹${p.sellingPrice}'),
+                            IconButton(
+                              tooltip: s.favourites,
+                              icon: Icon(
+                                p.isFavorite ? Icons.star : Icons.star_border,
+                                color: p.isFavorite
+                                    ? context.tone.content(AppTone.warning)
+                                    : context.tone.faint,
                               ),
-                            ],
-                          ),
-                          onTap: () => _openCalculator(p),
-                          onLongPress: () => _openEditor(p),
+                              onPressed: () async {
+                                await repo.setFavorite(p.id, !p.isFavorite);
+                                if (mounted) setState(() {});
+                              },
+                            ),
+                            IconButton(
+                              tooltip: s.editProduct,
+                              icon: Icon(
+                                Icons.edit_outlined,
+                                color: context.tone.faint,
+                              ),
+                              onPressed: () => _openEditor(p),
+                            ),
+                          ],
                         ),
                       );
                     },
@@ -190,8 +205,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            CalculatorScreen(
+        builder: (_) => CalculatorScreen(
           rate: rate,
           productName: product.name,
           product: product,
@@ -208,22 +222,9 @@ class _EmptyState extends StatelessWidget {
   final String hint;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.inventory_2_outlined,
-                  size: 56, color: context.tone.faint,),
-              const SizedBox(height: AppSpacing.lg),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.xs),
-              Text(hint,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium,),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => AppEmptyState(
+        icon: Icons.inventory_2_outlined,
+        title: title,
+        hint: hint,
       );
 }

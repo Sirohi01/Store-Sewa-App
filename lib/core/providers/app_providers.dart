@@ -5,6 +5,7 @@ import '../../database/app_database.dart';
 import '../../features/calculator/domain/rounding_service.dart';
 import '../../features/calculator/domain/units.dart';
 import '../../features/products/data/product_repository.dart';
+import '../services/notification_service.dart';
 import '../services/preferences_service.dart';
 import '../theme/app_theme.dart';
 
@@ -16,6 +17,12 @@ final databaseProvider = Provider<AppDatabase>(
 
 final preferencesProvider = Provider<PreferencesService>(
   (ref) => throw UnimplementedError('preferencesProvider must be overridden'),
+);
+
+final notificationServiceProvider = Provider<NotificationService>(
+  (ref) => throw UnimplementedError(
+    'notificationServiceProvider must be overridden',
+  ),
 );
 
 final productRepositoryProvider = Provider<ProductRepository>(
@@ -43,6 +50,11 @@ class SettingsState {
     required this.haptics,
     required this.leftHanded,
     required this.shopName,
+    required this.appLockEnabled,
+    required this.biometricEnabled,
+    required this.lowStockAlertsEnabled,
+    required this.backupReminderEnabled,
+    required this.khataReminderEnabled,
   });
 
   final Locale locale;
@@ -53,6 +65,11 @@ class SettingsState {
   final bool haptics;
   final bool leftHanded;
   final String shopName;
+  final bool appLockEnabled;
+  final bool biometricEnabled;
+  final bool lowStockAlertsEnabled;
+  final bool backupReminderEnabled;
+  final bool khataReminderEnabled;
 }
 
 final settingsProvider =
@@ -77,6 +94,11 @@ class SettingsController extends Notifier<SettingsState> {
         haptics: _prefs.hapticsEnabled,
         leftHanded: _prefs.leftHanded,
         shopName: _prefs.shopName ?? '',
+        appLockEnabled: _prefs.appLockEnabled,
+        biometricEnabled: _prefs.biometricEnabled,
+        lowStockAlertsEnabled: _prefs.lowStockAlertsEnabled,
+        backupReminderEnabled: _prefs.backupReminderEnabled,
+        khataReminderEnabled: _prefs.khataReminderEnabled,
       );
 
   Future<void> setLanguage(String tag) async {
@@ -116,6 +138,31 @@ class SettingsController extends Notifier<SettingsState> {
 
   void refreshShopName() => state = _copy(shopName: _prefs.shopName ?? '');
 
+  Future<void> setAppLockEnabled(bool v) async {
+    await _prefs.setAppLockEnabled(v);
+    state = _copy(appLockEnabled: v);
+  }
+
+  Future<void> setBiometricEnabled(bool v) async {
+    await _prefs.setBiometricEnabled(v);
+    state = _copy(biometricEnabled: v);
+  }
+
+  Future<void> setLowStockAlertsEnabled(bool v) async {
+    await _prefs.setLowStockAlertsEnabled(v);
+    state = _copy(lowStockAlertsEnabled: v);
+  }
+
+  Future<void> setBackupReminderEnabled(bool v) async {
+    await _prefs.setBackupReminderEnabled(v);
+    state = _copy(backupReminderEnabled: v);
+  }
+
+  Future<void> setKhataReminderEnabled(bool v) async {
+    await _prefs.setKhataReminderEnabled(v);
+    state = _copy(khataReminderEnabled: v);
+  }
+
   SettingsState _copy({
     Locale? locale,
     ThemeMode? themeMode,
@@ -125,6 +172,11 @@ class SettingsController extends Notifier<SettingsState> {
     bool? haptics,
     bool? leftHanded,
     String? shopName,
+    bool? appLockEnabled,
+    bool? biometricEnabled,
+    bool? lowStockAlertsEnabled,
+    bool? backupReminderEnabled,
+    bool? khataReminderEnabled,
   }) =>
       SettingsState(
         locale: locale ?? state.locale,
@@ -135,15 +187,17 @@ class SettingsController extends Notifier<SettingsState> {
         haptics: haptics ?? state.haptics,
         leftHanded: leftHanded ?? state.leftHanded,
         shopName: shopName ?? state.shopName,
+        appLockEnabled: appLockEnabled ?? state.appLockEnabled,
+        biometricEnabled: biometricEnabled ?? state.biometricEnabled,
+        lowStockAlertsEnabled:
+            lowStockAlertsEnabled ?? state.lowStockAlertsEnabled,
+        backupReminderEnabled:
+            backupReminderEnabled ?? state.backupReminderEnabled,
+        khataReminderEnabled:
+            khataReminderEnabled ?? state.khataReminderEnabled,
       );
 
-  static Locale _parseLocale(String tag) {
-    if (tag == 'hi_Latn') {
-      return const Locale.fromSubtags(
-        languageCode: 'hi', scriptCode: 'Latn',);
-    }
-    return Locale(tag);
-  }
+  static Locale _parseLocale(String tag) => Locale(tag);
 
   static ThemeMode _parseThemeMode(String v) => switch (v) {
         'light' => ThemeMode.light,

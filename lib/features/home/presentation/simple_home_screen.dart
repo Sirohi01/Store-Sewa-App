@@ -10,6 +10,7 @@ import '../../billing/presentation/cart_screen.dart';
 import '../../calculator/presentation/quick_calculator_screen.dart';
 import '../../khata/presentation/khata_screen.dart';
 import '../../products/presentation/product_list_screen.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 class SimpleHomeScreen extends ConsumerWidget {
   const SimpleHomeScreen({super.key});
@@ -187,21 +188,27 @@ class _SimpleSettingsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            Card(
+            AppCard(
+              padding: EdgeInsets.zero,
               child: SwitchListTile(
                 value: settings.simpleMode,
                 onChanged: controller.setSimpleMode,
-                title: const Text('Simple Mode'),
+                title: Text(
+                  context.s.simpleMode,
+                  style: const TextStyle(fontSize: 18),
                 ),
-                subtitle: const Text('Turn off to see the full app'),
+                subtitle: Text(context.s.turnOffToSeeFullApp),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            Card(
+            AppCard(
+              padding: EdgeInsets.zero,
               child: ListTile(
-                title:
-                    const Text('Bigger text')),
-                subtitle: Text(settings.fontScale.name),
+                title: Text(
+                  context.s.biggerText,
+                  style: const TextStyle(fontSize: 18),
+                ),
+                subtitle: Text(context.s.fontScaleLabel(settings.fontScale)),
                 trailing: const Icon(Icons.format_size),
                 onTap: () => controller.setFontScale(
                   AppFontScale.values[(settings.fontScale.index + 1) %

@@ -19,17 +19,35 @@ void main() {
 
   group('unit conversion', () {
     test('weight conversions are exact in both directions', () {
-      expect(conversions.convert(d('1'), Units.kilogram, Units.gram), d('1000'));
-      expect(conversions.convert(d('250'), Units.gram, Units.kilogram), d('0.25'));
-      expect(conversions.convert(d('1'), Units.quintal, Units.kilogram), d('100'));
+      expect(
+        conversions.convert(d('1'), Units.kilogram, Units.gram),
+        d('1000'),
+      );
+      expect(
+        conversions.convert(d('250'), Units.gram, Units.kilogram),
+        d('0.25'),
+      );
+      expect(
+        conversions.convert(d('1'), Units.quintal, Units.kilogram),
+        d('100'),
+      );
       expect(conversions.convert(d('1'), Units.tonne, Units.quintal), d('10'));
-      expect(conversions.convert(d('500'), Units.milligram, Units.gram), d('0.5'));
+      expect(
+        conversions.convert(d('500'), Units.milligram, Units.gram),
+        d('0.5'),
+      );
     });
 
     test('volume and length conversions', () {
-      expect(conversions.convert(d('1'), Units.litre, Units.millilitre), d('1000'));
+      expect(
+        conversions.convert(d('1'), Units.litre, Units.millilitre),
+        d('1000'),
+      );
       expect(conversions.convert(d('1'), Units.foot, Units.inch), d('12'));
-      expect(conversions.convert(d('1'), Units.metre, Units.centimetre), d('100'));
+      expect(
+        conversions.convert(d('1'), Units.metre, Units.centimetre),
+        d('100'),
+      );
       expect(conversions.convert(d('1'), Units.yard, Units.foot), d('3'));
     });
 
@@ -115,7 +133,10 @@ void main() {
 
     test('quantity multiplies both sides', () {
       final r = calc.profit(
-          purchasePrice: d('50'), sellingPrice: d('65'), quantity: d('25'),);
+        purchasePrice: d('50'),
+        sellingPrice: d('65'),
+        quantity: d('25'),
+      );
       expect(r.totalCost, d('1250.00'));
       expect(r.totalRevenue, d('1625.00'));
       expect(r.profit, d('375.00'));
@@ -127,7 +148,10 @@ void main() {
   group('purchase rate', () {
     test('25 kg of rice for ₹1250 is ₹50/kg', () {
       final rate = calc.purchaseRate(
-          totalCost: d('1250'), quantity: d('25'), unit: Units.kilogram,);
+        totalCost: d('1250'),
+        quantity: d('25'),
+        unit: Units.kilogram,
+      );
       expect(rate.price, d('50.00'));
       expect(rate.unit, Units.kilogram);
     });
@@ -179,7 +203,8 @@ void main() {
 
     test('denomination counter totals the drawer', () {
       final total = calc.denominationTotal(
-          {500: 10, 200: 5, 100: 20, 50: 4, 20: 5, 10: 5},);
+        {500: 10, 200: 5, 100: 20, 50: 4, 20: 5, 10: 5},
+      );
       expect(total, d('8350'));
     });
   });
@@ -188,7 +213,8 @@ void main() {
     const service = KhataService();
     final now = DateTime(2026, 9, 3);
 
-    KhataEntry entry(KhataEntryType t, String amount, int dayOffset) => KhataEntry(
+    KhataEntry entry(KhataEntryType t, String amount, int dayOffset) =>
+        KhataEntry(
           id: '$t-$dayOffset',
           customerId: 'c1',
           type: t,
@@ -282,7 +308,9 @@ void main() {
 
     test('bill discount reduces the total', () {
       final t = billing.totals(
-          lines: [loose('1000', '0.07')], billDiscount: d('10'),);
+        lines: [loose('1000', '0.07')],
+        billDiscount: d('10'),
+      );
       expect(t.discount, d('10.00'));
       expect(t.total, d('60.00'));
     });
@@ -326,48 +354,61 @@ void main() {
     test('a sale return puts stock back', () {
       final stock = inventory.currentStock([
         StockMovement(
-            productId: 'p',
-            type: StockMovementType.openingStock,
-            baseQuantity: d('100'),
-            occurredAt: now,),
+          productId: 'p',
+          type: StockMovementType.openingStock,
+          baseQuantity: d('100'),
+          occurredAt: now,
+        ),
         StockMovement(
-            productId: 'p',
-            type: StockMovementType.sale,
-            baseQuantity: d('30'),
-            occurredAt: now,),
+          productId: 'p',
+          type: StockMovementType.sale,
+          baseQuantity: d('30'),
+          occurredAt: now,
+        ),
         StockMovement(
-            productId: 'p',
-            type: StockMovementType.saleReturn,
-            baseQuantity: d('10'),
-            occurredAt: now,),
+          productId: 'p',
+          type: StockMovementType.saleReturn,
+          baseQuantity: d('10'),
+          occurredAt: now,
+        ),
       ]);
       expect(stock, d('80'));
     });
 
     test('a physical count produces a signed adjustment', () {
       final result = inventory.reconcile(
-          systemQuantity: d('24700'), countedQuantity: d('24200'),);
+        systemQuantity: d('24700'),
+        countedQuantity: d('24200'),
+      );
       expect(result.difference, d('-500'));
 
-      final adj =
-          inventory.adjustmentFor(result, productId: 'sugar', at: now);
+      final adj = inventory.adjustmentFor(result, productId: 'sugar', at: now);
       expect(adj.signedQuantity, d('-500'));
     });
 
     test('low stock triggers at or below the minimum', () {
       expect(
-          inventory.isLowStock(
-              currentBaseQuantity: d('500'), minimumBaseQuantity: d('1000'),),
-          isTrue,);
+        inventory.isLowStock(
+          currentBaseQuantity: d('500'),
+          minimumBaseQuantity: d('1000'),
+        ),
+        isTrue,
+      );
       expect(
-          inventory.isLowStock(
-              currentBaseQuantity: d('1500'), minimumBaseQuantity: d('1000'),),
-          isFalse,);
+        inventory.isLowStock(
+          currentBaseQuantity: d('1500'),
+          minimumBaseQuantity: d('1000'),
+        ),
+        isFalse,
+      );
       // Tracking off — never flagged.
       expect(
-          inventory.isLowStock(
-              currentBaseQuantity: d('0'), minimumBaseQuantity: null,),
-          isFalse,);
+        inventory.isLowStock(
+          currentBaseQuantity: d('0'),
+          minimumBaseQuantity: null,
+        ),
+        isFalse,
+      );
     });
   });
 

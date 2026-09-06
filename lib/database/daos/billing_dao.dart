@@ -65,16 +65,36 @@ class BillingDao extends DatabaseAccessor<AppDatabase> with _$BillingDaoMixin {
     final end = start.add(const Duration(days: 1));
 
     final rows = await (select(bills)
-          ..where((b) =>
-              b.createdAt.isBiggerOrEqualValue(start) &
-              b.createdAt.isSmallerThanValue(end),))
+          ..where(
+            (b) =>
+                b.createdAt.isBiggerOrEqualValue(start) &
+                b.createdAt.isSmallerThanValue(end),
+          ))
         .get();
 
     return rows.length;
   }
 
-  Stream<List<Bill>> watchBills(
-      {DateTime? from, DateTime? to, int limit = 100,}) {
+  /// Every bill from [from] onwards, unbounded.
+  ///
+  /// Deliberately not [watchBills]: that caps at 100 rows, and a busy shop's
+  /// month can exceed it — which would silently understate a dashboard total
+  /// rather than just shortening a list.
+  Stream<List<DbBill>> watchBillsSince(DateTime from) => (select(bills)
+        ..where(
+          (b) =>
+              b.isVoided.equals(false) & b.createdAt.isBiggerOrEqualValue(from),
+        )
+        ..orderBy([
+          (b) => OrderingTerm(expression: b.createdAt, mode: OrderingMode.desc),
+        ]))
+      .watch();
+
+  Stream<List<DbBill>> watchBills({
+    DateTime? from,
+    DateTime? to,
+    int limit = 100,
+  }) {
     final query = select(bills)
       ..where((b) => b.isVoided.equals(false))
       ..orderBy([
@@ -91,12 +111,12 @@ class BillingDao extends DatabaseAccessor<AppDatabase> with _$BillingDaoMixin {
     return query.watch();
   }
 
-  Future<List<BillItem>> itemsFor(String billId) => (select(billItems)
+  Future<List<DbBillItem>> itemsFor(String billId) => (select(billItems)
         ..where((i) => i.billId.equals(billId))
         ..orderBy([(i) => OrderingTerm(expression: i.position)]))
       .get();
 
-  Future<Bill?> findByNumber(String billNumber) =>
+  Future<DbBill?> findByNumber(String billNumber) =>
       (select(bills)..where((b) => b.billNumber.equals(billNumber)))
           .getSingleOrNull();
 
@@ -118,7 +138,7 @@ class BillingDao extends DatabaseAccessor<AppDatabase> with _$BillingDaoMixin {
 
   // --- Held bills ---
 
-  Stream<List<HeldBill>> watchHeldBills() => (select(heldBills)
+  Stream<List<DbHeldBill>> watchHeldBills() => (select(heldBills)
         ..orderBy([
           (h) => OrderingTerm(expression: h.heldAt, mode: OrderingMode.desc),
         ]))

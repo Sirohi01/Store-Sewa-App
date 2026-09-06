@@ -7,8 +7,12 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
 import '../../../core/utils/decimal_x.dart';
+import '../../../core/utils/safe_dispose.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../../calculator/presentation/calculator_controller.dart';
 import '../../products/domain/product.dart';
+import '../../products/presentation/barcode_scanner_screen.dart';
+import '../../products/presentation/product_edit_screen.dart';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
@@ -36,7 +40,18 @@ class CartScreen extends ConsumerWidget {
         automaticallyImplyLeading: !embedded,
         actions: [
           IconButton(
-            tooltip: 'Held bills',
+            tooltip: s.scanBarcode,
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: () => _scanToAdd(context, ref),
+          ),
+          if (!cart.isEmpty)
+            IconButton(
+              tooltip: s.discount,
+              icon: const Icon(Icons.sell_outlined),
+              onPressed: () => _editDiscount(context, ref, cart.billDiscount),
+            ),
+          IconButton(
+            tooltip: s.heldBills,
             icon: const Icon(Icons.pause_circle_outline),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const HeldBillsScreen()),
@@ -68,36 +83,37 @@ class CartScreen extends ConsumerWidget {
                           background: Container(
                             alignment: Alignment.centerRight,
                             padding: const EdgeInsets.only(
-                                right: AppSpacing.lg,),
+                              right: AppSpacing.lg,
+                            ),
                             decoration: BoxDecoration(
                               color: context.tone.surface(AppTone.danger),
                               borderRadius: AppRadius.md,
                             ),
-                            child: Icon(Icons.delete_outline,
-                                color: context.tone.content(AppTone.danger),),
+                            child: Icon(
+                              Icons.delete_outline,
+                              color: context.tone.content(AppTone.danger),
+                            ),
                           ),
                           onDismissed: (_) => controller.removeAt(i),
                           child: _CartRow(
                             entry: entry,
-                            onEdit: () =>
-                                _editQuantity(context, ref, i, entry),
+                            onEdit: () => _editQuantity(context, ref, i, entry),
                           ),
                         );
                       },
                     ),
                   ),
-
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,),
+                      horizontal: AppSpacing.lg,
+                    ),
                     child: OutlinedButton.icon(
                       onPressed: () => _hold(context, ref),
                       icon: const Icon(Icons.pause_outlined),
-                      label: const Text('Hold this bill'),
+                      label: Text(s.holdThisBill),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-
                   _TotalsBar(
                     itemCount: totals.itemCount,
                     total: totals.total,
@@ -115,8 +131,61 @@ class CartScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _editDiscount(
+    BuildContext context,
+    WidgetRef ref,
+    Decimal? current,
+  ) async {
+    final s = context.s;
+    final controller = TextEditingController(
+      text: (current == null || current == Decimal.zero)
+          ? ''
+          : Dec.moneyString(current),
+    );
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.addDiscount),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: s.discountAmount,
+            prefixText: '₹ ',
+          ),
+        ),
+        actions: [
+          if (current != null && current != Decimal.zero)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, ''),
+              child: Text(s.removeDiscount),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: Text(s.apply),
+          ),
+        ],
+      ),
+    );
+
+    disposeAfterClose([controller]);
+    if (result == null) return;
+
+    final value = Dec.tryParse(result);
+    ref.read(cartControllerProvider.notifier).setBillDiscount(
+          (value == null || value <= Decimal.zero) ? null : value,
+        );
+  }
+
   /// Parks the cart so another customer can be served, then clears it.
   Future<void> _hold(BuildContext context, WidgetRef ref) async {
+    final s = context.s;
     final cart = ref.read(cartControllerProvider);
     if (cart.isEmpty) return;
 
@@ -128,27 +197,29 @@ class CartScreen extends ConsumerWidget {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Name this held bill'),
+        title: Text(s.nameThisHeldBill),
         content: TextField(
           controller: label,
           autofocus: true,
-          decoration: const InputDecoration(
-              hintText: 'e.g. Blue shirt customer',),
+          decoration: InputDecoration(hintText: s.heldBillHint),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(s.cancel),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(
-                ctx, label.text.trim().isEmpty ? 'Held bill' : label.text.trim(),),
-            child: const Text('Hold'),
+              ctx,
+              label.text.trim().isEmpty ? s.heldBillDefault : label.text.trim(),
+            ),
+            child: Text(s.hold),
           ),
         ],
       ),
     );
 
-    label.dispose();
+    disposeAfterClose([label]);
     if (name == null || !context.mounted) return;
 
     final controller = ref.read(cartControllerProvider.notifier);
@@ -171,30 +242,76 @@ class CartScreen extends ConsumerWidget {
     controller.clear();
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$name held. Start the next bill.')),
+      SnackBar(content: Text(s.heldStartNext(name))),
     );
   }
 
   Future<void> _confirmClear(
-      BuildContext context, CartController controller,) async {
+    BuildContext context,
+    CartController controller,
+  ) async {
+    final s = context.s;
     // A populated cart is real work; losing it to a stray tap is not
     // recoverable, so this one asks.
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear the cart?'),
-        content: const Text('All items in this bill will be removed.'),
+        title: Text(s.clearCartTitle),
+        content: Text(s.clearCartBody),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s.cancel),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Clear'),),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.clear),
+          ),
         ],
       ),
     );
     if (confirmed ?? false) controller.clear();
+  }
+
+  Future<void> _scanToAdd(BuildContext context, WidgetRef ref) async {
+    final s = context.s;
+    final barcode = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const BarcodeScannerScreen()),
+    );
+    if (barcode == null || !context.mounted) return;
+
+    final product =
+        await ref.read(productRepositoryProvider).findByBarcode(barcode);
+    if (!context.mounted) return;
+
+    if (product != null) {
+      await _enterQuantity(context, ref, product);
+      return;
+    }
+
+    final add = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.productNotFoundForBarcode),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.addProductWithThisBarcode),
+          ),
+        ],
+      ),
+    );
+    if (add == true && context.mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ProductEditScreen(prefilledBarcode: barcode),
+        ),
+      );
+    }
   }
 
   Future<void> _addProduct(BuildContext context, WidgetRef ref) async {
@@ -207,17 +324,43 @@ class CartScreen extends ConsumerWidget {
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.7,
-        builder: (_, scrollController) => ListView.builder(
-          controller: scrollController,
-          itemCount: products.length,
-          itemBuilder: (_, i) => ListTile(
-            title: Text(products[i].name),
-            subtitle: products[i].localName == null
-                ? null
-                : Text(products[i].localName!),
-            trailing: const Text('₹${products[i].sellingPrice}'),
-            onTap: () => Navigator.pop(ctx, products[i]),
-          ),
+        builder: (_, scrollController) => Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      ctx.s.selectProduct,
+                      style: Theme.of(ctx).textTheme.titleLarge,
+                    ),
+                  ),
+                  TonePill(label: ctx.s.itemsCount(products.length)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                controller: scrollController,
+                padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                itemCount: products.length,
+                itemBuilder: (_, i) => ListTile(
+                  title: Text(products[i].name),
+                  subtitle: products[i].localName == null
+                      ? null
+                      : Text(products[i].localName!),
+                  trailing: TonePill(label: '₹${products[i].sellingPrice}'),
+                  onTap: () => Navigator.pop(ctx, products[i]),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -229,7 +372,11 @@ class CartScreen extends ConsumerWidget {
   /// Asks for either a rupee amount or a quantity, whichever the customer
   /// said. Both paths end in the same cart line.
   Future<void> _enterQuantity(
-      BuildContext context, WidgetRef ref, Product product,) async {
+    BuildContext context,
+    WidgetRef ref,
+    Product product,
+  ) async {
+    final s = context.s;
     final registry = ref.read(unitRegistryProvider);
     final engine = ref.read(calculatorEngineProvider);
     final rate = product.rate(registry);
@@ -251,17 +398,38 @@ class CartScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(product.name,
-                  style: Theme.of(ctx).textTheme.titleLarge,),
-              const Text('₹${product.sellingPrice} per ${rate.unit.code}').textTheme.bodyMedium,),
+              Row(
+                children: [
+                  const ToneIcon(
+                    icon: Icons.inventory_2_outlined,
+                    size: 20,
+                    padding: AppSpacing.sm,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          product.name,
+                          style: Theme.of(ctx).textTheme.titleLarge,
+                        ),
+                        Text(
+                          '₹${product.sellingPrice} per ${rate.unit.code}',
+                          style: Theme.of(ctx).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.lg),
-
               TextField(
                 controller: amountController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  labelText: 'Amount the customer wants',
+                decoration: InputDecoration(
+                  labelText: s.amountCustomerWants,
                   prefixText: '₹ ',
                 ),
               ),
@@ -281,26 +449,24 @@ class CartScreen extends ConsumerWidget {
                         product: product,
                         // The rounded quantity is what actually leaves the
                         // shop, so that is what gets deducted from stock.
-                        baseQuantity: result.roundedQuantity *
-                            result.displayUnit.factor,
+                        baseQuantity:
+                            result.roundedQuantity * result.displayUnit.factor,
                         amount: amount,
                       );
                   Navigator.pop(ctx);
                 },
-                child: const Text('Add by amount'),
+                child: Text(s.addByAmount),
               ),
-
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
                 child: Divider(),
               ),
-
               TextField(
                 controller: quantityController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
-                  labelText: 'Or enter quantity',
+                  labelText: s.orEnterQuantity,
                   suffixText: rate.unit.code,
                 ),
               ),
@@ -317,7 +483,7 @@ class CartScreen extends ConsumerWidget {
                       );
                   Navigator.pop(ctx);
                 },
-                child: const Text('Add by quantity'),
+                child: Text(s.addByQuantity),
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
@@ -326,12 +492,16 @@ class CartScreen extends ConsumerWidget {
       ),
     );
 
-    amountController.dispose();
-    quantityController.dispose();
+    disposeAfterClose([amountController, quantityController]);
   }
 
-  Future<void> _editQuantity(BuildContext context, WidgetRef ref, int index,
-      CartEntry entry,) async {
+  Future<void> _editQuantity(
+    BuildContext context,
+    WidgetRef ref,
+    int index,
+    CartEntry entry,
+  ) async {
+    final s = context.s;
     final controller = TextEditingController(
       text: Dec.trim(entry.line.displayQuantity),
     );
@@ -345,26 +515,27 @@ class CartScreen extends ConsumerWidget {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText: 'Quantity',
+            labelText: s.quantity,
             suffixText: entry.line.displayUnit.code,
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(s.cancel),
+          ),
           FilledButton(
             onPressed: () {
               final v = Dec.tryParse(controller.text);
               Navigator.pop(ctx, v);
             },
-            child: const Text('Update'),
+            child: Text(s.update),
           ),
         ],
       ),
     );
 
-    controller.dispose();
+    disposeAfterClose([controller]);
     if (result != null) {
       ref
           .read(cartControllerProvider.notifier)
@@ -382,36 +553,38 @@ class _CartRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final line = entry.line;
-    return Card(
-      child: InkWell(
-        borderRadius: AppRadius.md,
-        onTap: onEdit,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(line.name,
-                        style: Theme.of(context).textTheme.titleMedium,),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      '${Dec.trim(line.displayQuantity)} ${line.displayUnit.code}',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
+    return AppCard(
+      onTap: onEdit,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  line.name,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
-              Text(
-                '₹${Dec.moneyString(line.netTotal)}',
-                style: const TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w700,),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.sm),
+                TonePill(
+                  label: '${Dec.trim(line.displayQuantity)} '
+                      '${line.displayUnit.code}',
+                  icon: Icons.edit_outlined,
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            '₹${Dec.moneyString(line.netTotal)}',
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -434,43 +607,90 @@ class _TotalsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color,
-        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: AppShadows.raised(isDark),
       ),
       child: Column(
         children: [
+          if (discount > Decimal.zero)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    s.discount,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  Text(
+                    '-₹${Dec.moneyString(discount)}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: context.tone.content(AppTone.success),
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ],
+              ),
+            ),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: Text('$itemCount item${itemCount == 1 ? '' : 's'}',
-                    style: Theme.of(context).textTheme.bodyMedium,),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.total.toUpperCase(),
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    Text(
+                      s.itemsCount(itemCount),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-              const Text('₹${Dec.moneyString(total)}')
-                    .textTheme
-                    .displayMedium
-                    ?.copyWith(fontSize: 34),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '₹${Dec.moneyString(total)}',
+                  style: Theme.of(context)
+                      .textTheme
+                      .displayMedium
+                      ?.copyWith(fontSize: 34),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: onAddMore,
                   icon: const Icon(Icons.add),
-                  label: const Text('Add item'),
+                  label: Text(s.addItem),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 flex: 2,
-                child: FilledButton(
+                child: FilledButton.icon(
                   onPressed: onCheckout,
-                  child: const Text('Payment'),
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  label: Text(s.payment),
                 ),
               ),
             ],
@@ -489,29 +709,14 @@ class _EmptyCart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.shopping_basket_outlined,
-                size: 60, color: context.tone.faint,),
-            const SizedBox(height: AppSpacing.lg),
-            Text(s.noBills,
-                style: Theme.of(context).textTheme.titleMedium,),
-            const SizedBox(height: AppSpacing.xs),
-            Text(s.noBillsHint,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,),
-            const SizedBox(height: AppSpacing.xl),
-            FilledButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.add),
-              label: const Text('Add first item'),
-            ),
-          ],
-        ),
+    return AppEmptyState(
+      icon: Icons.shopping_basket_outlined,
+      title: s.noBills,
+      hint: s.noBillsHint,
+      action: FilledButton.icon(
+        onPressed: onAdd,
+        icon: const Icon(Icons.add),
+        label: Text(s.addFirstItem),
       ),
     );
   }

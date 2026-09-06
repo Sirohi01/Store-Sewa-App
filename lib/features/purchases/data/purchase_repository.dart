@@ -16,6 +16,28 @@ class SupplierWithDue {
   bool get owes => due > Decimal.zero;
 }
 
+/// One row in a supplier's ledger — either an invoice (a purchase, with what
+/// was paid on it at the time) or a standalone payment made afterward toward
+/// the running balance. Sorted together, newest first, this is the same
+/// "walk the history together" idea as the customer khata ledger.
+class SupplierLedgerEntry {
+  const SupplierLedgerEntry({
+    required this.isPayment,
+    required this.amount,
+    required this.occurredAt,
+    this.invoiceNumber,
+    this.amountPaidOnInvoice,
+    this.note,
+  });
+
+  final bool isPayment;
+  final Decimal amount;
+  final DateTime occurredAt;
+  final String? invoiceNumber;
+  final Decimal? amountPaidOnInvoice;
+  final String? note;
+}
+
 abstract interface class PurchaseRepository {
   Stream<List<Supplier>> watchSuppliers();
   Future<List<SupplierWithDue>> suppliersWithDues();
@@ -25,8 +47,8 @@ abstract interface class PurchaseRepository {
     String? phone,
     String? company,
   });
-  Stream<List<Purchase>> watchPurchases({String? supplierId});
-  Future<List<PurchaseItem>> itemsFor(String purchaseId);
+  Stream<List<DbPurchase>> watchPurchases({String? supplierId});
+  Future<List<DbPurchaseItem>> itemsFor(String purchaseId);
   Future<String> recordPurchase({
     String? supplierId,
     String? invoiceNumber,
@@ -34,6 +56,19 @@ abstract interface class PurchaseRepository {
     required Decimal amountPaid,
     bool updatePurchasePrices = true,
     String? notes,
+  });
+
+  /// Purchases and standalone payments for one supplier, merged and sorted
+  /// newest first.
+  Future<List<SupplierLedgerEntry>> supplierLedger(String supplierId);
+
+  /// Records money paid toward a supplier's running balance, independent of
+  /// any one purchase — the "pay off what's owed" counterpart to
+  /// [recordPurchase]'s `amountPaid`.
+  Future<void> paySupplier({
+    required String supplierId,
+    required Decimal amount,
+    String? note,
   });
 }
 
@@ -62,15 +97,27 @@ class LocalPurchaseRepository implements PurchaseRepository {
   Future<List<SupplierWithDue>> suppliersWithDues() async {
     final suppliers = await _db.select(_db.suppliers).get();
     final purchases = await _db.select(_db.purchases).get();
+    final payments = await _db.select(_db.supplierPayments).get();
 
     final bySupplier = <String, ({List<Decimal> totals, List<Decimal> paid})>{};
     for (final p in purchases) {
       final id = p.supplierId;
       if (id == null) continue;
       final entry = bySupplier.putIfAbsent(
-          id, () => (totals: <Decimal>[], paid: <Decimal>[]),);
+        id,
+        () => (totals: <Decimal>[], paid: <Decimal>[]),
+      );
       entry.totals.add(p.total);
       entry.paid.add(p.amountPaid);
+    }
+    // A standalone payment reduces the balance the same way money paid at
+    // purchase time does, so it folds into the same "paid" list.
+    for (final pay in payments) {
+      final entry = bySupplier.putIfAbsent(
+        pay.supplierId,
+        () => (totals: <Decimal>[], paid: <Decimal>[]),
+      );
+      entry.paid.add(pay.amount);
     }
 
     final list = [
@@ -111,7 +158,7 @@ class LocalPurchaseRepository implements PurchaseRepository {
   }
 
   @override
-  Stream<List<Purchase>> watchPurchases({String? supplierId}) {
+  Stream<List<DbPurchase>> watchPurchases({String? supplierId}) {
     final query = _db.select(_db.purchases)
       ..orderBy([
         (p) => OrderingTerm(expression: p.purchasedAt, mode: OrderingMode.desc),
@@ -123,7 +170,7 @@ class LocalPurchaseRepository implements PurchaseRepository {
   }
 
   @override
-  Future<List<PurchaseItem>> itemsFor(String purchaseId) =>
+  Future<List<DbPurchaseItem>> itemsFor(String purchaseId) =>
       (_db.select(_db.purchaseItems)
             ..where((i) => i.purchaseId.equals(purchaseId)))
           .get();
@@ -202,12 +249,12 @@ class LocalPurchaseRepository implements PurchaseRepository {
                 ),
               );
 
-          await (_db.update(_db.products)
-                ..where((p) => p.id.equals(productId)))
+          await (_db.update(_db.products)..where((p) => p.id.equals(productId)))
               .write(
             ProductsCompanion(
               currentBaseStock: Value(
-                  (product.currentBaseStock ?? Decimal.zero) + line.baseQuantity,),
+                (product.currentBaseStock ?? Decimal.zero) + line.baseQuantity,
+              ),
             ),
           );
         }
@@ -218,8 +265,7 @@ class LocalPurchaseRepository implements PurchaseRepository {
         // otherwise every margin calculation afterwards is off by 50x.
         if (updatePurchasePrices) {
           final priceUnit = registry.lookup(product.priceUnitId);
-          if (priceUnit != null &&
-              priceUnit.dimension == line.unit.dimension) {
+          if (priceUnit != null && priceUnit.dimension == line.unit.dimension) {
             final costPerPriceUnit =
                 Dec.money(line.costPerBase * priceUnit.factor);
             await (_db.update(_db.products)
@@ -236,5 +282,54 @@ class LocalPurchaseRepository implements PurchaseRepository {
     });
 
     return purchaseId;
+  }
+
+  @override
+  Future<List<SupplierLedgerEntry>> supplierLedger(String supplierId) async {
+    final purchases = await (_db.select(_db.purchases)
+          ..where((p) => p.supplierId.equals(supplierId)))
+        .get();
+    final payments = await (_db.select(_db.supplierPayments)
+          ..where((p) => p.supplierId.equals(supplierId)))
+        .get();
+
+    final entries = [
+      for (final p in purchases)
+        SupplierLedgerEntry(
+          isPayment: false,
+          amount: p.total,
+          occurredAt: p.purchasedAt,
+          invoiceNumber: p.invoiceNumber,
+          amountPaidOnInvoice: p.amountPaid,
+        ),
+      for (final pay in payments)
+        SupplierLedgerEntry(
+          isPayment: true,
+          amount: pay.amount,
+          occurredAt: pay.occurredAt,
+          note: pay.note,
+        ),
+    ]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+
+    return entries;
+  }
+
+  @override
+  Future<void> paySupplier({
+    required String supplierId,
+    required Decimal amount,
+    String? note,
+  }) async {
+    final now = _now();
+    await _db.into(_db.supplierPayments).insert(
+          SupplierPaymentsCompanion.insert(
+            id: 'spay_${now.microsecondsSinceEpoch}',
+            supplierId: supplierId,
+            amount: amount,
+            note: Value(note),
+            occurredAt: now,
+            createdAt: now,
+          ),
+        );
   }
 }

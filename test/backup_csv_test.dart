@@ -8,9 +8,12 @@ Decimal d(String s) => Decimal.parse(s);
 void main() {
   group('CSV encoding', () {
     test('plain values are written unquoted', () {
-      expect(Csv.encode([
-        ['Sugar', '70', 'kg'],
-      ]), 'Sugar,70,kg',);
+      expect(
+        Csv.encode([
+          ['Sugar', '70', 'kg'],
+        ]),
+        'Sugar,70,kg',
+      );
     });
 
     test('a comma inside a value is quoted, not left to split the row', () {
@@ -111,7 +114,8 @@ void main() {
       expect(result.report.failures.first, contains('not a number'));
     });
 
-    test('rejects an unknown unit rather than creating an unpriceable product', () {
+    test('rejects an unknown unit rather than creating an unpriceable product',
+        () {
       final result = parser.parse('Sugar,,,70,kilogram\n');
       expect(result.report.imported, 0);
       expect(result.report.failures.first, contains('unknown unit'));
@@ -220,7 +224,8 @@ void main() {
       );
     });
 
-    test('an older schema is accepted, to be migrated forward after restore', () {
+    test('an older schema is accepted, to be migrated forward after restore',
+        () {
       expect(
         () => sample(schemaVersion: 1).validateForRestore(
           currentSchemaVersion: 3,
@@ -246,9 +251,10 @@ void main() {
       expect(
         () => BackupManifest.decode('{"appVersion":"0.1.0"}'),
         throwsA(
-          predicate((e) =>
-              e is BackupValidationException &&
-              e.message.contains('missing'),),
+          predicate(
+            (e) =>
+                e is BackupValidationException && e.message.contains('missing'),
+          ),
         ),
       );
     });

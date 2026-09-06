@@ -11,6 +11,14 @@ class AppColors {
   static const primaryLight = Color(0xFF2F5596);
   static const primarySurface = Color(0xFFEDF2FB);
 
+  /// Deeper end of the brand ramp, for gradients that need somewhere to go.
+  static const primaryDeep = Color(0xFF102547);
+
+  /// Warm saffron accent. Used sparingly — a highlight on top of the indigo,
+  /// never as a second brand colour competing with it.
+  static const accent = Color(0xFFE8912D);
+  static const accentSurface = Color(0xFFFDF1E1);
+
   /// Reserved for money the shopkeeper receives.
   static const success = Color(0xFF1B7A4F);
   static const successSurface = Color(0xFFE6F5EE);
@@ -27,16 +35,36 @@ class AppColors {
   static const inkFaint = Color(0xFF8C94A1);
 
   static const surface = Color(0xFFFFFFFF);
-  static const background = Color(0xFFF6F7FA);
-  static const border = Color(0xFFE3E6EC);
+  static const background = Color(0xFFF4F6FA);
+  static const border = Color(0xFFE6E9EF);
 
   // Dark theme: lifted greys rather than pure black, so the display does not
   // strobe when the phone sits on a bright counter.
-  static const darkBackground = Color(0xFF12151A);
-  static const darkSurface = Color(0xFF1B1F26);
+  static const darkBackground = Color(0xFF10131A);
+  static const darkSurface = Color(0xFF191D26);
+
+  /// One step above [darkSurface], for a card that sits on another card.
+  static const darkSurfaceRaised = Color(0xFF222733);
   static const darkBorder = Color(0xFF2C323C);
   static const darkInk = Color(0xFFECEFF4);
   static const darkInkMuted = Color(0xFF9AA3B2);
+}
+
+/// Brand gradients. Kept here so a screen never invents its own ramp.
+class AppGradients {
+  const AppGradients._();
+
+  static const brand = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [AppColors.primaryLight, AppColors.primary],
+  );
+
+  static const brandDark = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [AppColors.primary, AppColors.primaryDeep],
+  );
 }
 
 class AppSpacing {
@@ -54,15 +82,58 @@ class AppSpacing {
 
   /// Comfortable reach zone from the bottom for one-handed use.
   static const double primaryActionHeight = 60;
+
+  /// Standard page gutter. Every screen's content starts here.
+  static const double page = 16;
 }
 
 class AppRadius {
   const AppRadius._();
-  static const BorderRadius sm = BorderRadius.all(Radius.circular(8));
-  static const BorderRadius md = BorderRadius.all(Radius.circular(14));
-  static const BorderRadius lg = BorderRadius.all(Radius.circular(20));
+  static const BorderRadius sm = BorderRadius.all(Radius.circular(10));
+  static const BorderRadius md = BorderRadius.all(Radius.circular(16));
+  static const BorderRadius lg = BorderRadius.all(Radius.circular(22));
+  static const BorderRadius xl = BorderRadius.all(Radius.circular(28));
+  static const BorderRadius pill = BorderRadius.all(Radius.circular(999));
   static const BorderRadius sheet =
-      BorderRadius.vertical(top: Radius.circular(24));
+      BorderRadius.vertical(top: Radius.circular(28));
+}
+
+/// Soft, wide shadows — the modern "lifted paper" look. Deliberately very low
+/// opacity: a heavy drop shadow on a white card reads as dated.
+class AppShadows {
+  const AppShadows._();
+
+  static List<BoxShadow> card(bool isDark) => isDark
+      ? const [
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+        ]
+      : const [
+          BoxShadow(
+            color: Color(0x0F1B3A6B),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ];
+
+  static List<BoxShadow> raised(bool isDark) => isDark
+      ? const [
+          BoxShadow(
+            color: Color(0x59000000),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ]
+      : const [
+          BoxShadow(
+            color: Color(0x1A1B3A6B),
+            blurRadius: 28,
+            offset: Offset(0, 10),
+          ),
+        ];
 }
 
 class AppDurations {

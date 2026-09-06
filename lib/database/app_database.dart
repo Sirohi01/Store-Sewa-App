@@ -1,9 +1,9 @@
 import 'dart:io';
 
+import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
-import 'package:decimal/decimal.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'converters/decimal_converter.dart';
@@ -32,6 +32,7 @@ part 'app_database.g.dart';
     StockMovements,
     Purchases,
     PurchaseItems,
+    SupplierPayments,
     Expenses,
     CashClosings,
     ExpiryBatches,
@@ -46,7 +47,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -56,7 +57,9 @@ class AppDatabase extends _$AppDatabase {
           await _seedCategories();
         },
         onUpgrade: (m, from, to) async {
-          // if (from < 2) { await m.addColumn(products, products.hsnCode); }
+          if (from < 2) {
+            await m.createTable(supplierPayments);
+          }
           await _createIndexes();
         },
         beforeOpen: (details) async {
@@ -103,6 +106,10 @@ class AppDatabase extends _$AppDatabase {
           'ON expiry_batches (expires_on)',
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_closing_day '
           'ON cash_closings (day_key)',
+
+      // Supplier ledger folds read every payment for one supplier.
+      'CREATE INDEX IF NOT EXISTS idx_supplier_payments_supplier '
+          'ON supplier_payments (supplier_id, occurred_at)',
     ];
 
     for (final sql in statements) {

@@ -5,6 +5,7 @@ import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../../backup/presentation/backup_screen.dart';
 import '../../backup/presentation/csv_import_screen.dart';
 import '../../purchases/presentation/purchases_screen.dart';
@@ -16,6 +17,9 @@ import '../../inventory/presentation/stock_screen.dart';
 import 'tools_screens.dart';
 import '../../reports/presentation/cash_closing_screen.dart';
 import '../../reports/presentation/reports_screen.dart';
+import '../../customer_corner/presentation/customer_corner_screen.dart';
+import '../../security/presentation/set_pin_screen.dart';
+import 'printer_settings_screen.dart';
 
 /// Only settings that are wired to real behaviour appear here. Sections from
 /// the full spec (Billing, Inventory, Notifications, Security, Backup) arrive
@@ -41,107 +45,132 @@ class SettingsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            const _Section(title: 'Shop tools'),
-            Card(
+            _Section(title: s.customerCornerSection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: ListTile(
+                leading: const Icon(Icons.storefront_outlined),
+                title: Text(s.customerCorner),
+                subtitle: Text(s.customerCornerHint),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CustomerCornerScreen(),
+                  ),
+                ),
+              ),
+            ),
+            _Section(title: s.shopToolsSection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.receipt_long_outlined),
-                    title: const Text('Bill history'),
+                    title: Text(s.billHistory),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const BillHistoryScreen(),),
+                        builder: (_) => const BillHistoryScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.inventory_outlined),
-                    title: const Text('Stock'),
+                    title: Text(s.stock),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const StockScreen(),),
+                        builder: (_) => const StockScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.local_shipping_outlined),
-                    title: const Text('Purchases & suppliers'),
+                    title: Text(s.purchasesAndSuppliers),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const PurchasesScreen(),),
+                        builder: (_) => const PurchasesScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.fact_check_outlined),
-                    title: const Text('Stock count'),
-                    subtitle: const Text('Check shelves against the app'),
+                    title: Text(s.stockCount),
+                    subtitle: Text(s.checkShelvesHint),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const StockCountScreen(),),
+                        builder: (_) => const StockCountScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.playlist_add_check_outlined),
-                    title: const Text('Restock list'),
+                    title: Text(s.restockList),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const RestockListScreen(),),
+                        builder: (_) => const RestockListScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.event_busy_outlined),
-                    title: const Text('Expiry'),
+                    title: Text(s.expiry),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const ExpiryScreen(),),
+                        builder: (_) => const ExpiryScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.insights_outlined),
-                    title: const Text('Reports'),
+                    title: Text(s.reports),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const ReportsScreen(),),
+                        builder: (_) => const ReportsScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.point_of_sale_outlined),
-                    title: const Text('Cash closing'),
-                    subtitle: const Text('Count the drawer at day end'),
+                    title: Text(s.cashClosing),
+                    subtitle: Text(s.countDrawerAtDayEnd),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const CashClosingScreen(),),
+                        builder: (_) => const CashClosingScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.account_balance_wallet_outlined),
-                    title: const Text('Expenses'),
+                    title: Text(s.expenses),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const ExpensesScreen(),),
+                        builder: (_) => const ExpensesScreen(),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-
-            const _Section(title: 'Store'),
-            Card(
+            _Section(title: s.storeSection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Column(
                 children: [
                   ListTile(
@@ -158,19 +187,16 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
             ),
-
-            const _Section(title: 'Appearance'),
-            Card(
+            _Section(title: s.appearanceSection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.language),
-                    title: const Text('Language'),
+                    title: Text(s.language),
                     subtitle: Text(
-                      AppStrings.languageNames[
-                              settings.locale.scriptCode == 'Latn'
-                                  ? 'hi_Latn'
-                                  : settings.locale.languageCode] ??
+                      AppStrings.languageNames[settings.locale.languageCode] ??
                           '—',
                     ),
                     onTap: () => _pickLanguage(context, ref),
@@ -178,18 +204,21 @@ class SettingsScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.brightness_6_outlined),
-                    title: const Text('Theme'),
+                    title: Text(s.theme),
                     trailing: SegmentedButton<ThemeMode>(
                       segments: const [
                         ButtonSegment(
-                            value: ThemeMode.light,
-                            icon: Icon(Icons.light_mode_outlined),),
+                          value: ThemeMode.light,
+                          icon: Icon(Icons.light_mode_outlined),
+                        ),
                         ButtonSegment(
-                            value: ThemeMode.system,
-                            icon: Icon(Icons.brightness_auto_outlined),),
+                          value: ThemeMode.system,
+                          icon: Icon(Icons.brightness_auto_outlined),
+                        ),
                         ButtonSegment(
-                            value: ThemeMode.dark,
-                            icon: Icon(Icons.dark_mode_outlined),),
+                          value: ThemeMode.dark,
+                          icon: Icon(Icons.dark_mode_outlined),
+                        ),
                       ],
                       selected: {settings.themeMode},
                       showSelectedIcon: false,
@@ -200,129 +229,218 @@ class SettingsScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   SwitchListTile(
                     secondary: const Icon(Icons.accessibility_new),
-                    title: const Text('Simple Mode'),
-                    subtitle:
-                        const Text('Large buttons, only the basics'),
+                    title: Text(s.simpleMode),
+                    subtitle: Text(s.simpleModeHint),
                     value: settings.simpleMode,
                     onChanged: controller.setSimpleMode,
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.format_size),
-                    title: const Text('Font size'),
-                    subtitle: Text(switch (settings.fontScale) {
-                      AppFontScale.normal => 'Normal',
-                      AppFontScale.large => 'Large',
-                      AppFontScale.extraLarge => 'Extra large',
-                    },),
+                    title: Text(s.fontSize),
+                    subtitle: Text(
+                      switch (settings.fontScale) {
+                        AppFontScale.normal => s.normal,
+                        AppFontScale.large => s.large,
+                        AppFontScale.extraLarge => s.extraLarge,
+                      },
+                    ),
                     onTap: () => controller.setFontScale(
-                      AppFontScale.values[
-                          (settings.fontScale.index + 1) %
-                              AppFontScale.values.length],
+                      AppFontScale.values[(settings.fontScale.index + 1) %
+                          AppFontScale.values.length],
                     ),
                   ),
                 ],
               ),
             ),
-
-            const _Section(title: 'Calculator'),
-            Card(
+            _Section(title: s.securitySection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.lock_outline),
+                    title: Text(s.appLock),
+                    subtitle: Text(s.appLockHint),
+                    value: settings.appLockEnabled,
+                    onChanged: (v) => _toggleAppLock(context, ref, v),
+                  ),
+                  if (settings.appLockEnabled) ...[
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.fingerprint),
+                      title: Text(s.unlockWithBiometric),
+                      value: settings.biometricEnabled,
+                      onChanged: (v) => controller.setBiometricEnabled(v),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.password_outlined),
+                      title: Text(s.changePin),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SetPinScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            _Section(title: s.notificationsSection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.inventory_2_outlined),
+                    title: Text(s.lowStockAlerts),
+                    subtitle: Text(s.lowStockAlertsHint),
+                    value: settings.lowStockAlertsEnabled,
+                    onChanged: controller.setLowStockAlertsEnabled,
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.receipt_long_outlined),
+                    title: Text(s.khataReminder),
+                    subtitle: Text(s.khataReminderHint),
+                    value: settings.khataReminderEnabled,
+                    onChanged: controller.setKhataReminderEnabled,
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.backup_outlined),
+                    title: Text(s.backupReminder),
+                    subtitle: Text(s.backupReminderHint),
+                    value: settings.backupReminderEnabled,
+                    onChanged: controller.setBackupReminderEnabled,
+                  ),
+                ],
+              ),
+            ),
+            _Section(title: s.printingSection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: ListTile(
+                leading: const Icon(Icons.print_outlined),
+                title: Text(s.bluetoothPrinter),
+                subtitle: Text(
+                  prefs.thermalPrinterName ?? s.noPrinterSelected,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PrinterSettingsScreen(),
+                  ),
+                ),
+              ),
+            ),
+            _Section(title: s.calculatorSection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.straighten),
-                    title: const Text('Custom units'),
-                    subtitle: const Text('1 carton = 24 packets'),
+                    title: Text(s.customUnits),
+                    subtitle: Text(s.customUnitsHint),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const CustomUnitScreen(),),
+                        builder: (_) => const CustomUnitScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.tune),
-                    title: const Text('Rounding'),
-                    subtitle: Text(settings.rounding.label),
+                    title: Text(s.rounding),
+                    subtitle: Text(_roundingLabel(s, settings.rounding)),
                     onTap: () => _pickRounding(context, ref),
                   ),
                   const Divider(height: 1),
                   SwitchListTile(
                     secondary: const Icon(Icons.vibration),
-                    title: const Text('Keypad haptics'),
+                    title: Text(s.keypadHaptics),
                     value: settings.haptics,
                     onChanged: controller.setHaptics,
                   ),
                   const Divider(height: 1),
                   SwitchListTile(
                     secondary: const Icon(Icons.back_hand_outlined),
-                    title: const Text('Left-handed keypad'),
-                    subtitle: const Text('Mirrors the backspace column'),
+                    title: Text(s.leftHandedKeypad),
+                    subtitle: Text(s.mirrorsBackspace),
                     value: settings.leftHanded,
                     onChanged: controller.setLeftHanded,
                   ),
                 ],
               ),
             ),
-
-            const _Section(title: 'Data'),
-            Card(
+            _Section(title: s.dataSection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.backup_outlined),
-                    title: const Text('Backup & data'),
-                    subtitle:
-                        const Text('Create, share and restore backups'),
+                    title: Text(s.backupAndData),
+                    subtitle: Text(s.backupHint),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const BackupScreen(),),
+                        builder: (_) => const BackupScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.upload_file_outlined),
-                    title: const Text('Import products from CSV'),
+                    title: Text(s.importProductsCsv),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const CsvImportScreen(),),
+                        builder: (_) => const CsvImportScreen(),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-
-            const _Section(title: 'About'),
-            Card(
+            _Section(title: s.aboutSection),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Column(
                 children: [
                   ListTile(
-                    leading: Image.asset('assets/branding/app_logo.png',
-                        width: 34, height: 34,
-                        errorBuilder: (_, __, ___) =>
-                            const Icon(Icons.info_outline),),
+                    leading: Image.asset(
+                      'assets/branding/app_logo.png',
+                      width: 34,
+                      height: 34,
+                      errorBuilder: (_, __, ___) =>
+                          const Icon(Icons.info_outline),
+                    ),
                     title: Text(s.appName),
-                    subtitle: Text('${s.tagline}\nVersion 0.1.0'),
+                    subtitle: Text(s.appVersion('0.1.0')),
                     isThreeLine: true,
                   ),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.help_outline),
-                    title: const Text('Help'),
-                    subtitle: const Text('How everything works, offline'),
+                    title: Text(s.help),
+                    subtitle: Text(s.helpHint),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const HelpScreen()),
+                      MaterialPageRoute<void>(
+                        builder: (_) => const HelpScreen(),
+                      ),
                     ),
                   ),
                   const Divider(height: 1),
-                  const ListTile(
-                    leading: Icon(Icons.wifi_off_outlined),
-                    title: const Text('Works fully offline'),
-                    subtitle: Text(
-                        'No account, no server. All data stays on this phone.',),
+                  ListTile(
+                    leading: const Icon(Icons.wifi_off_outlined),
+                    title: Text(s.worksFullyOffline),
+                    subtitle: Text(s.noAccountNoServer),
                   ),
                 ],
               ),
@@ -330,6 +448,28 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _toggleAppLock(
+    BuildContext context,
+    WidgetRef ref,
+    bool enable,
+  ) async {
+    if (enable) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const SetPinScreen()),
+      );
+      return;
+    }
+
+    final s = context.s;
+    await ref.read(preferencesProvider).setPinHash(null);
+    await ref.read(settingsProvider.notifier).setAppLockEnabled(false);
+    await ref.read(settingsProvider.notifier).setBiometricEnabled(false);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(s.lockRemoved)),
     );
   }
 
@@ -344,9 +484,6 @@ class SettingsScreen extends ConsumerWidget {
             for (final entry in AppStrings.languageNames.entries)
               ListTile(
                 title: Text(entry.value),
-                subtitle: AppStrings.completeLanguages.contains(entry.key)
-                    ? null
-                    : const Text('Translation in progress'),
                 onTap: () {
                   controller.setLanguage(entry.key);
                   Navigator.pop(sheetContext);
@@ -359,6 +496,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _pickRounding(BuildContext context, WidgetRef ref) async {
+    final s = context.s;
     final controller = ref.read(settingsProvider.notifier);
     await showModalBottomSheet<void>(
       context: context,
@@ -368,7 +506,7 @@ class SettingsScreen extends ConsumerWidget {
           children: [
             for (final mode in RoundingMode.values)
               ListTile(
-                title: Text(mode.label),
+                title: Text(_roundingLabel(s, mode)),
                 onTap: () {
                   controller.setRounding(mode);
                   Navigator.pop(sheetContext);
@@ -379,6 +517,17 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+
+  /// [RoundingMode.label] lives in the domain layer and stays English;
+  /// translated here at the UI edge instead.
+  String _roundingLabel(AppStrings s, RoundingMode mode) => switch (mode) {
+        RoundingMode.exact => s.exact,
+        RoundingMode.nearest1 => s.nearest(1),
+        RoundingMode.nearest5 => s.nearest(5),
+        RoundingMode.nearest10 => s.nearest(10),
+        RoundingMode.nearest25 => s.nearest(25),
+        RoundingMode.nearest50 => s.nearest(50),
+      };
 }
 
 class _Section extends StatelessWidget {
@@ -387,9 +536,13 @@ class _Section extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => SectionHeader(
+        title: title,
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xs, AppSpacing.xl, AppSpacing.xs, AppSpacing.sm,),
-        child: Text(title, style: Theme.of(context).textTheme.labelLarge),
+          AppSpacing.xs,
+          AppSpacing.xl,
+          AppSpacing.xs,
+          AppSpacing.sm,
+        ),
       );
 }
