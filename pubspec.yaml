@@ -19,7 +19,7 @@ dependencies:
 
   # Exact arithmetic. Money and measurement never touch double.
   decimal: ^2.3.3
-  intl: ^0.19.0
+  intl: '>=0.19.0 <0.21.0'
 
   # Local persistence
   drift: ^2.18.0
