@@ -47,7 +47,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -56,12 +56,19 @@ class AppDatabase extends _$AppDatabase {
           await _createIndexes();
           await _seedCategories();
         },
-        onUpgrade: (m, from, to) async {
+        onUpgrade: (m, from, to) => transaction(() async {
           if (from < 2) {
             await m.createTable(supplierPayments);
           }
+          if (from < 3) {
+            await m.addColumn(bills, bills.cashAmount);
+            await m.addColumn(bills, bills.upiAmount);
+            await m.addColumn(bills, bills.khataAmount);
+            await m.addColumn(billItems, billItems.costPerBase);
+            await m.addColumn(billItems, billItems.returnOfItemId);
+          }
           await _createIndexes();
-        },
+        }),
         beforeOpen: (details) async {
           // Required for the ON DELETE CASCADE / SET NULL rules above to
           // actually fire; SQLite ignores them otherwise.
@@ -91,6 +98,8 @@ class AppDatabase extends _$AppDatabase {
           'ON bills (bill_number)',
       'CREATE INDEX IF NOT EXISTS idx_bill_items_bill '
           'ON bill_items (bill_id)',
+      'CREATE INDEX IF NOT EXISTS idx_bills_return_of '
+          'ON bills (return_of_bill_id)',
 
       // Ledger folds read every entry for one customer, oldest first.
       'CREATE INDEX IF NOT EXISTS idx_khata_customer '

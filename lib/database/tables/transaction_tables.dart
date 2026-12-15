@@ -24,7 +24,14 @@ class Bills extends Table with _Identified {
   TextColumn get gst => text().map(const DecimalConverter())();
   TextColumn get total => text().map(const DecimalConverter())();
 
-  TextColumn get paymentMethod => text()(); // cash | upi | khata | other
+  TextColumn get paymentMethod =>
+      text()(); // cash | upi | khata | split | other
+  TextColumn get cashAmount =>
+      text().nullable().map(const NullableDecimalConverter())();
+  TextColumn get upiAmount =>
+      text().nullable().map(const NullableDecimalConverter())();
+  TextColumn get khataAmount =>
+      text().nullable().map(const NullableDecimalConverter())();
   TextColumn get amountReceived =>
       text().nullable().map(const NullableDecimalConverter())();
   TextColumn get changeGiven =>
@@ -55,6 +62,9 @@ class BillItems extends Table with _Identified {
   TextColumn get baseQuantity => text().map(const DecimalConverter())();
   TextColumn get displayUnitId => text()();
   TextColumn get pricePerBase => text().map(const DecimalConverter())();
+  TextColumn get costPerBase =>
+      text().nullable().map(const NullableDecimalConverter())();
+  TextColumn get returnOfItemId => text().nullable()();
   TextColumn get lineDiscount =>
       text().nullable().map(const NullableDecimalConverter())();
 

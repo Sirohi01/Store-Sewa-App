@@ -98,11 +98,23 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
         );
   }
 
-  Stream<List<DbExpiryBatch>> watchExpiringBefore(DateTime cutoff) =>
-      (select(expiryBatches)
-            ..where((e) => e.expiresOn.isSmallerThanValue(cutoff))
-            ..orderBy([(e) => OrderingTerm(expression: e.expiresOn)]))
-          .watch();
+  Stream<List<({DbExpiryBatch batch, DbProduct product})>> watchExpiryStock() =>
+      (select(expiryBatches).join([
+        innerJoin(products, products.id.equalsExp(expiryBatches.productId)),
+      ])
+            ..where(products.isActive.equals(true))
+            ..orderBy([OrderingTerm.asc(expiryBatches.expiresOn)]))
+          .watch()
+          .map((rows) => [
+                for (final row in rows)
+                  (
+                    batch: row.readTable(expiryBatches),
+                    product: row.readTable(products)
+                  ),
+              ]);
+
+  Future<void> removeExpiryBatch(String id) =>
+      (delete(expiryBatches)..where((batch) => batch.id.equals(id))).go();
 
   Future<void> addExpiryBatch(ExpiryBatchesCompanion batch) =>
       into(expiryBatches).insert(batch);

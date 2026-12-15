@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../domain/expiry_alerts.dart';
+import 'expiry_banner.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -379,9 +381,7 @@ class ExpiryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = context.s;
-    final db = ref.watch(databaseProvider);
-    // A generous window: anything already expired plus the next 90 days.
-    final cutoff = DateTime.now().add(const Duration(days: 90));
+    final batches = ref.watch(expiryStockProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(s.expiry)),
@@ -392,13 +392,10 @@ class ExpiryScreen extends ConsumerWidget {
         label: Text(s.batch),
       ),
       body: SafeArea(
-        child: StreamBuilder<List<DbExpiryBatch>>(
-          stream: db.inventoryDao.watchExpiringBefore(cutoff),
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final batches = snapshot.data!;
+        child: batches.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, __) => Center(child: Text(s.couldNotLoadStock)),
+          data: (batches) {
             if (batches.isEmpty) {
               return Center(
                 child: Padding(
@@ -420,8 +417,8 @@ class ExpiryScreen extends ConsumerWidget {
               separatorBuilder: (_, __) =>
                   const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, i) {
-                final batch = batches[i];
-                final days = batch.expiresOn.difference(now).inDays;
+                final (:batch, :product) = batches[i];
+                final days = expiryDaysLeft(batch.expiresOn, now);
                 final expired = days < 0;
 
                 return AppCard(
@@ -435,18 +432,18 @@ class ExpiryScreen extends ConsumerWidget {
                     shape: const RoundedRectangleBorder(
                       borderRadius: AppRadius.md,
                     ),
-                    title: Text(batch.batchNumber ?? s.batch),
-                    subtitle: Text(
-                      '${batch.expiresOn.day}/${batch.expiresOn.month}/${batch.expiresOn.year}',
-                    ),
-                    trailing: Text(
+                    title: Text(product.name),
+                    subtitle: Text([
+                      if (batch.batchNumber?.isNotEmpty == true)
+                        batch.batchNumber!,
+                      MaterialLocalizations.of(context)
+                          .formatShortDate(batch.expiresOn),
                       expired ? s.expired : s.daysLeft(days),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: context.tone.content(
-                          expired ? AppTone.danger : AppTone.warning,
-                        ),
-                      ),
+                    ].join(' · ')),
+                    trailing: IconButton(
+                      tooltip: s.removeBatch,
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _removeBatch(context, ref, batch.id),
                     ),
                   ),
                 );
@@ -458,9 +455,40 @@ class ExpiryScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _removeBatch(
+      BuildContext context, WidgetRef ref, String id) async {
+    final s = context.s;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.removeBatch),
+        content: Text(s.removeBatchHint),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(s.cancel)),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref.read(databaseProvider).inventoryDao.removeExpiryBatch(id);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(s.couldNotSave)),
+        );
+      }
+    }
+  }
+
   Future<void> _addBatch(BuildContext context, WidgetRef ref) async {
     final s = context.s;
-    final products = await ref.read(productRepositoryProvider).search('');
+    final products =
+        await ref.read(productRepositoryProvider).watchActive().first;
     if (!context.mounted) return;
 
     final product = await showModalBottomSheet<Product>(
@@ -488,27 +516,40 @@ class ExpiryScreen extends ConsumerWidget {
     );
     if (date == null || !context.mounted) return;
 
-    final batchNumber = TextEditingController(text: product.name);
+    final unit = ref.read(unitRegistryProvider).lookup(product.priceUnitId);
+    final batchNumber = TextEditingController();
     final quantity = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
-    await showDialog<void>(
+    final data = await showDialog<(String, Decimal)>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(s.batchDetails),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: batchNumber,
-              decoration: InputDecoration(labelText: s.batchLabel),
-            ),
-            TextField(
-              controller: quantity,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: s.quantity),
-            ),
-          ],
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: batchNumber,
+                decoration: InputDecoration(labelText: s.batchLabel),
+              ),
+              TextFormField(
+                controller: quantity,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                    labelText:
+                        '${s.quantity} (${unit?.code ?? product.priceUnitId})'),
+                validator: (text) {
+                  final amount = Dec.tryParse(text ?? '');
+                  return amount == null || amount <= Decimal.zero
+                      ? s.enterPositiveQuantity
+                      : null;
+                },
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -517,25 +558,36 @@ class ExpiryScreen extends ConsumerWidget {
           ),
           FilledButton(
             onPressed: () async {
-              final now = DateTime.now();
-              await ref.read(databaseProvider).inventoryDao.addExpiryBatch(
-                    ExpiryBatchesCompanion.insert(
-                      id: 'exp_${now.microsecondsSinceEpoch}',
-                      productId: product.id,
-                      batchNumber: Value(batchNumber.text.trim()),
-                      baseQuantity: Dec.tryParse(quantity.text) ?? Decimal.zero,
-                      expiresOn: date,
-                      createdAt: now,
-                    ),
-                  );
-              if (ctx.mounted) Navigator.pop(ctx);
+              if (!formKey.currentState!.validate()) return;
+              Navigator.pop(
+                  ctx, (batchNumber.text.trim(), Dec.parse(quantity.text)));
             },
             child: Text(s.save),
           ),
         ],
       ),
     );
-
     disposeAfterClose([batchNumber, quantity]);
+    if (data == null || !context.mounted) return;
+    final (label, amount) = data;
+    final now = DateTime.now();
+    try {
+      await ref.read(databaseProvider).inventoryDao.addExpiryBatch(
+            ExpiryBatchesCompanion.insert(
+              id: 'exp_${now.microsecondsSinceEpoch}',
+              productId: product.id,
+              batchNumber: Value(label.isEmpty ? null : label),
+              baseQuantity: amount * (unit?.factor ?? Decimal.one),
+              expiresOn: date,
+              createdAt: now,
+            ),
+          );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(s.couldNotSave)),
+        );
+      }
+    }
   }
 }

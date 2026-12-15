@@ -3,8 +3,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/utils/decimal_x.dart';
 import '../../../database/app_database.dart';
-import '../../billing/domain/billing_service.dart';
-import '../../calculator/domain/units.dart';
+import '../../billing/data/bill_payment.dart';
 import '../domain/report_service.dart';
 
 /// Feeds the pure [ReportService] with records from SQLite.
@@ -15,14 +14,9 @@ import '../domain/report_service.dart';
 /// error the schema was designed to avoid. Filtering is still done in SQL, so
 /// only the rows inside the range are ever loaded.
 class ReportRepository {
-  const ReportRepository(this._db, {required this.registry});
+  const ReportRepository(this._db);
 
   final AppDatabase _db;
-
-  /// Needed to convert a product's purchase price (per its price unit) into
-  /// a cost per base unit, so it can be compared against a bill line's
-  /// quantity — which is always stored in base units.
-  final UnitRegistry registry;
 
   Future<List<SaleRecord>> sales(ReportRange range) async {
     final rows = await (_db.select(_db.bills)
@@ -37,62 +31,57 @@ class ReportRepository {
       for (final b in rows)
         SaleRecord(
           total: b.total,
-          paymentMethod: PaymentMethod.values.firstWhere(
-            (m) => m.name == b.paymentMethod,
-            orElse: () => PaymentMethod.other,
-          ),
+          paymentMethod: b.method,
+          payment: b.payment,
           occurredAt: b.createdAt,
           isVoided: b.isVoided,
         ),
     ];
   }
 
-  /// Sold items joined to their bill, so each line carries the bill's date and
-  /// voided bills can be excluded. Also left-joined to the product's *current*
-  /// record so an estimated cost can be attached — see [SoldItemRecord.costTotal].
   Future<List<SoldItemRecord>> soldItems(ReportRange range) async {
     final query = _db.select(_db.billItems).join([
       innerJoin(_db.bills, _db.bills.id.equalsExp(_db.billItems.billId)),
-      leftOuterJoin(
-        _db.products,
-        _db.products.id.equalsExp(_db.billItems.productId),
-      ),
     ])
       ..where(
         _db.bills.createdAt.isBiggerOrEqualValue(range.start) &
             _db.bills.createdAt.isSmallerThanValue(range.end) &
             _db.bills.isVoided.equals(false),
-      );
+      )
+      ..orderBy([OrderingTerm.asc(_db.billItems.position)]);
 
-    final rows = await query.get();
+    final itemsByBill = <DbBill, List<DbBillItem>>{};
+    for (final row in await query.get()) {
+      itemsByBill
+          .putIfAbsent(row.readTable(_db.bills), () => [])
+          .add(row.readTable(_db.billItems));
+    }
 
-    return [
-      for (final row in rows)
-        () {
-          final item = row.readTable(_db.billItems);
-          final bill = row.readTable(_db.bills);
-          final product = row.readTableOrNull(_db.products);
-
-          Decimal? costTotal;
-          final purchasePrice = product?.purchasePrice;
-          if (purchasePrice != null) {
-            final priceUnit = registry.lookup(product!.priceUnitId);
-            if (priceUnit != null) {
-              final costPerBase = Dec.div(purchasePrice, priceUnit.factor);
-              costTotal = Dec.money(costPerBase * item.baseQuantity);
-            }
-          }
-
-          return SoldItemRecord(
-            productId: item.productId,
-            productName: item.productName,
-            baseQuantity: item.baseQuantity,
-            lineTotal: item.lineTotal,
-            occurredAt: bill.createdAt,
-            costTotal: costTotal,
-          );
-        }(),
-    ];
+    final result = <SoldItemRecord>[];
+    for (final MapEntry(key: bill, value: items) in itemsByBill.entries) {
+      final lineSum =
+          items.fold(Decimal.zero, (sum, item) => sum + item.lineTotal);
+      var runningLineTotal = Decimal.zero;
+      var allocated = Decimal.zero;
+      for (final item in items) {
+        runningLineTotal += item.lineTotal;
+        final taxable = lineSum == Decimal.zero
+            ? Decimal.zero
+            : Dec.money(Dec.div(bill.taxableValue * runningLineTotal, lineSum));
+        final cost = item.costPerBase;
+        result.add(SoldItemRecord(
+          productId: item.productId,
+          productName: item.productName,
+          baseQuantity: item.baseQuantity,
+          lineTotal: item.lineTotal,
+          taxableRevenue: taxable - allocated,
+          occurredAt: bill.createdAt,
+          costTotal: cost == null ? null : cost * item.baseQuantity,
+        ));
+        allocated = taxable;
+      }
+    }
+    return result;
   }
 
   Future<List<ExpenseRecord>> expenses(ReportRange range) async {

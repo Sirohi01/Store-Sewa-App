@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_strings.dart';
+import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
 import '../../../core/utils/decimal_x.dart';
@@ -12,9 +13,12 @@ import '../../khata/data/khata_repository.dart';
 import '../../inventory/presentation/stock_screen.dart';
 import '../../khata/presentation/khata_screen.dart';
 import '../../reports/presentation/reports_screen.dart';
+import '../../reports/presentation/cash_closing_screen.dart';
 import '../data/bill_repository.dart';
 import '../domain/billing_service.dart';
 import 'cart_controller.dart';
+import 'receipt_actions.dart';
+import 'upi_qr.dart';
 
 final billRepositoryProvider = Provider<BillRepository>(
   (ref) => throw UnimplementedError(
@@ -84,7 +88,10 @@ class PaymentScreen extends ConsumerStatefulWidget {
 
 class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   final _received = TextEditingController();
+  final _splitCash = TextEditingController();
+  final _splitUpi = TextEditingController();
   bool _saving = false;
+  bool _upiConfirmed = false;
   String? _customerName;
 
   static const _quickNotes = ['100', '200', '500', '1000', '2000'];
@@ -93,6 +100,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   @override
   void dispose() {
     _received.dispose();
+    _splitCash.dispose();
+    _splitUpi.dispose();
     super.dispose();
   }
 
@@ -140,45 +149,63 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       ),
     );
 
-    if (picked == null) return;
+    if (picked == null || !mounted || _saving) return;
     ref.read(cartControllerProvider.notifier).setCustomer(picked.customer.id);
     setState(() => _customerName = picked.customer.name);
   }
 
-  Future<void> _complete(Decimal total, ChangeResult? change) async {
+  Future<void> _complete(ChangeResult? change, PaymentAllocation? split) async {
+    if (_saving) return;
     final s = context.s;
+    final repository = ref.read(billRepositoryProvider);
     setState(() => _saving = true);
+    final cart = ref.read(cartControllerProvider);
+
+    late final String billId;
     try {
-      final cart = ref.read(cartControllerProvider);
-      final billId = await ref.read(billRepositoryProvider).checkout(
-            cart: cart,
-            totals: cart.totals(),
-            amountReceived: change?.received,
-            changeGiven: change?.balance,
-          );
-
-      ref.read(cartControllerProvider.notifier).clear();
-      ref.invalidate(customersWithBalancesProvider);
-      ref.invalidate(trackedProductsProvider);
-      ref.invalidate(reportBundleProvider);
-
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(s.billSaved(billId.substring(0, 12)))),
+      billId = await repository.checkout(
+        cart: cart,
+        totals: cart.totals(),
+        splitPayment: split,
+        amountReceived: change?.received,
+        changeGiven: change?.balance,
       );
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e is StateError ? e.message : s.couldNotSaveBill,
-          ),
-        ),
+        SnackBar(content: Text(s.couldNotSaveBill)),
       );
+      return;
+    }
+
+    if (!mounted) return;
+    ref.read(cartControllerProvider.notifier).clear();
+    ref.invalidate(customersWithBalancesProvider);
+    ref.invalidate(trackedProductsProvider);
+    ref.invalidate(reportBundleProvider);
+    ref.invalidate(cashClosingReportProvider);
+    ref.invalidate(previousPeriodBundleProvider);
+
+    try {
+      final bill = await repository.findById(billId);
+      final items = await repository.itemsFor(billId);
+      if (!mounted) return;
+      if (bill == null) throw StateError('Saved bill is missing.');
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+        builder: (_) => CompletedBillScreen(bill: bill, items: items),
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger
+          .showSnackBar(SnackBar(content: Text(s.savedReceiptUnavailable)));
     }
   }
+
+  Decimal? _splitAmount(TextEditingController field) =>
+      field.text.trim().isEmpty ? Decimal.zero : Dec.tryParse(field.text);
 
   @override
   Widget build(BuildContext context) {
@@ -187,182 +214,259 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final controller = ref.read(cartControllerProvider.notifier);
     final totals = cart.totals();
 
+    final method = cart.paymentMethod;
+    final cash = _splitAmount(_splitCash);
+    final upi = _splitAmount(_splitUpi);
+    final split = method == PaymentMethod.split && cash != null && upi != null
+        ? PaymentAllocation(
+            cash: cash, upi: upi, khata: totals.total - cash - upi)
+        : null;
+    final validSplit = split?.isValidSplitFor(totals.total) ?? false;
+    final upiAmount = method == PaymentMethod.upi
+        ? totals.total
+        : validSplit
+            ? split!.upi
+            : Decimal.zero;
+    final needsCustomer = method == PaymentMethod.khata ||
+        (split?.khata ?? Decimal.zero) > Decimal.zero;
+
     final received = Dec.tryParse(_received.text);
-    final change = received == null
+    final change = method != PaymentMethod.cash || received == null
         ? null
-        : _calc.change(billAmount: totals.total, received: received);
+        : _calc.change(billAmount: totals.total, received: Dec.money(received));
 
-    final canComplete = cart.paymentMethod == PaymentMethod.cash
-        ? (change != null && !change.isShort)
-        : cart.paymentMethod != PaymentMethod.khata || cart.customerId != null;
+    final canComplete = !cart.isEmpty &&
+        totals.total >= Decimal.zero &&
+        (method != PaymentMethod.cash || (change != null && !change.isShort)) &&
+        (method != PaymentMethod.split || validSplit) &&
+        (!needsCustomer || cart.customerId != null) &&
+        (upiAmount <= Decimal.zero || _upiConfirmed);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(s.payment)),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                children: [
-                  _TotalCard(total: totals.total),
-                  const SizedBox(height: AppSpacing.xl),
-                  SegmentedButton<PaymentMethod>(
-                    segments: [
-                      ButtonSegment(
-                        value: PaymentMethod.cash,
-                        label: Text(s.cash),
-                      ),
-                      ButtonSegment(
-                        value: PaymentMethod.upi,
-                        label: Text(s.upi),
-                      ),
-                      ButtonSegment(
-                        value: PaymentMethod.khata,
-                        label: Text(s.khata),
-                      ),
-                    ],
-                    selected: {cart.paymentMethod},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (v) {
-                      controller.setPaymentMethod(v.first);
-                      // Switching away from Khata must drop the customer,
-                      // otherwise a cash sale silently keeps them attached
-                      // and the bill records a customer who never took credit.
-                      if (v.first != PaymentMethod.khata) {
-                        controller.setCustomer(null);
-                        setState(() => _customerName = null);
-                      }
-                    },
-                  ),
-                  if (cart.paymentMethod == PaymentMethod.cash) ...[
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        appBar: AppBar(title: Text(s.payment)),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  children: [
+                    _TotalCard(total: totals.total),
                     const SizedBox(height: AppSpacing.xl),
-                    TextField(
-                      controller: _received,
-                      autofocus: true,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: s.cashReceived,
-                        prefixText: '₹ ',
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
                     Wrap(
                       spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
                       children: [
-                        for (final note in _quickNotes)
-                          ActionChip(
-                            label: Text('₹$note'),
-                            onPressed: () => setState(() {
-                              _received.text = note;
-                            }),
+                        for (final option in [
+                          PaymentMethod.cash,
+                          PaymentMethod.upi,
+                          PaymentMethod.khata,
+                          PaymentMethod.split,
+                        ])
+                          ChoiceChip(
+                            label: Text(s.paymentMethodLabel(option.name)),
+                            selected: method == option,
+                            onSelected: _saving
+                                ? null
+                                : (_) {
+                                    controller.setPaymentMethod(option);
+                                    if (option != PaymentMethod.khata &&
+                                        option != PaymentMethod.split) {
+                                      controller.setCustomer(null);
+                                      _customerName = null;
+                                    }
+                                    setState(() => _upiConfirmed = false);
+                                  },
                           ),
-                        ActionChip(
-                          label: Text(s.exact),
-                          onPressed: () => setState(() {
-                            _received.text = Dec.moneyString(totals.total);
-                          }),
-                        ),
                       ],
                     ),
-                    if (change != null) ...[
-                      const SizedBox(height: AppSpacing.xxl),
-                      // Two states, two colours, one very large number.
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(AppSpacing.xl),
-                        decoration: BoxDecoration(
-                          color: change.isShort
-                              ? context.tone.surface(AppTone.danger)
-                              : context.tone.surface(AppTone.success),
-                          borderRadius: AppRadius.lg,
+                    if (method == PaymentMethod.split) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      for (final (field, label) in [
+                        (_splitCash, s.cash),
+                        (_splitUpi, s.upi),
+                      ]) ...[
+                        TextField(
+                          enabled: !_saving,
+                          controller: field,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          onChanged: (_) =>
+                              setState(() => _upiConfirmed = false),
+                          decoration: InputDecoration(
+                              labelText: label, prefixText: '₹ '),
                         ),
-                        child: Column(
-                          children: [
-                            Text(
-                              change.isShort ? s.moreRequired : s.returnAmount,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1,
-                                color: change.isShort
-                                    ? context.tone.content(AppTone.danger)
-                                    : context.tone.content(AppTone.success),
-                              ),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
+                      if (validSplit)
+                        Text('${s.khata}  ₹${Dec.moneyString(split!.khata)}')
+                      else
+                        Text(s.splitPaymentHint),
+                    ],
+                    if (upiAmount > Decimal.zero) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      OutlinedButton.icon(
+                        onPressed: _saving
+                            ? null
+                            : () => showUpiQr(
+                                  context,
+                                  ref.read(preferencesProvider),
+                                  upiAmount,
+                                ),
+                        icon: const Icon(Icons.qr_code_2),
+                        label: Text(s.upiQr),
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(s.upiConfirmed),
+                        subtitle: Text(s.upiManualHint),
+                        value: _upiConfirmed,
+                        onChanged: _saving
+                            ? null
+                            : (value) =>
+                                setState(() => _upiConfirmed = value ?? false),
+                      ),
+                    ],
+                    if (cart.paymentMethod == PaymentMethod.cash) ...[
+                      const SizedBox(height: AppSpacing.xl),
+                      TextField(
+                        controller: _received,
+                        enabled: !_saving,
+                        autofocus: true,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: s.cashReceived,
+                          prefixText: '₹ ',
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        children: [
+                          for (final note in _quickNotes)
+                            ActionChip(
+                              label: Text('₹$note'),
+                              onPressed: _saving
+                                  ? null
+                                  : () => setState(() {
+                                        _received.text = note;
+                                      }),
                             ),
-                            const SizedBox(height: AppSpacing.sm),
-                            FittedBox(
-                              child: Text(
-                                '₹${Dec.moneyString(change.magnitude)}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .displayLarge
-                                    ?.copyWith(
-                                      color: change.isShort
-                                          ? context.tone.content(AppTone.danger)
-                                          : context.tone
-                                              .content(AppTone.success),
-                                    ),
+                          ActionChip(
+                            label: Text(s.exact),
+                            onPressed: _saving
+                                ? null
+                                : () => setState(() {
+                                      _received.text =
+                                          Dec.moneyString(totals.total);
+                                    }),
+                          ),
+                        ],
+                      ),
+                      if (change != null) ...[
+                        const SizedBox(height: AppSpacing.xxl),
+                        // Two states, two colours, one very large number.
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(AppSpacing.xl),
+                          decoration: BoxDecoration(
+                            color: change.isShort
+                                ? context.tone.surface(AppTone.danger)
+                                : context.tone.surface(AppTone.success),
+                            borderRadius: AppRadius.lg,
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                change.isShort
+                                    ? s.moreRequired
+                                    : s.returnAmount,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1,
+                                  color: change.isShort
+                                      ? context.tone.content(AppTone.danger)
+                                      : context.tone.content(AppTone.success),
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: AppSpacing.sm),
+                              FittedBox(
+                                child: Text(
+                                  '₹${Dec.moneyString(change.magnitude)}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .displayLarge
+                                      ?.copyWith(
+                                        color: change.isShort
+                                            ? context.tone
+                                                .content(AppTone.danger)
+                                            : context.tone
+                                                .content(AppTone.success),
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                    if (needsCustomer) ...[
+                      const SizedBox(height: AppSpacing.xl),
+                      AppCard(
+                        color: cart.customerId == null
+                            ? context.tone.surface(AppTone.warning)
+                            : null,
+                        padding: const EdgeInsets.all(AppSpacing.sm),
+                        child: AppListRow(
+                          icon: cart.customerId == null
+                              ? Icons.person_search_outlined
+                              : Icons.person,
+                          tone: cart.customerId == null
+                              ? AppTone.warning
+                              : AppTone.brand,
+                          title: _customerName ?? s.chooseCustomer,
+                          subtitle: s.khataAddsToBill,
+                          onTap: _saving ? null : () => _pickCustomer(context),
                         ),
                       ),
                     ],
                   ],
-                  if (cart.paymentMethod == PaymentMethod.khata) ...[
-                    const SizedBox(height: AppSpacing.xl),
-                    AppCard(
-                      color: cart.customerId == null
-                          ? context.tone.surface(AppTone.warning)
-                          : null,
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      child: AppListRow(
-                        icon: cart.customerId == null
-                            ? Icons.person_search_outlined
-                            : Icons.person,
-                        tone: cart.customerId == null
-                            ? AppTone.warning
-                            : AppTone.brand,
-                        title: _customerName ?? s.chooseCustomer,
-                        subtitle: s.khataAddsToBill,
-                        onTap: () => _pickCustomer(context),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardTheme.color,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
-                ),
-                boxShadow: AppShadows.raised(
-                  Theme.of(context).brightness == Brightness.dark,
                 ),
               ),
-              child: FilledButton.icon(
-                onPressed: (_saving || !canComplete)
-                    ? null
-                    : () => _complete(totals.total, change),
-                icon: _saving
-                    ? const SizedBox.shrink()
-                    : const Icon(Icons.check_circle_outline),
-                label: _saving
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.4),
-                      )
-                    : Text(s.completeSale),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardTheme.color,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                  boxShadow: AppShadows.raised(
+                    Theme.of(context).brightness == Brightness.dark,
+                  ),
+                ),
+                child: FilledButton.icon(
+                  onPressed: (_saving || !canComplete)
+                      ? null
+                      : () => _complete(change, split),
+                  icon: _saving
+                      ? const SizedBox.shrink()
+                      : const Icon(Icons.check_circle_outline),
+                  label: _saving
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.4),
+                        )
+                      : Text(s.completeSale),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -22,6 +22,7 @@ import '../../customer_corner/presentation/customer_corner_screen.dart';
 import '../../customer_corner/presentation/todays_offer_screen.dart';
 import '../../expenses/presentation/expenses_screen.dart';
 import '../../inventory/domain/inventory_service.dart';
+import '../../inventory/presentation/expiry_banner.dart';
 import '../../inventory/presentation/inventory_tools_screens.dart';
 import '../../inventory/presentation/stock_screen.dart';
 import '../../khata/presentation/khata_screen.dart';
@@ -156,6 +157,7 @@ class HomeScreen extends ConsumerWidget {
         onRefresh: () async {
           ref.invalidate(dashboardProvider);
           ref.invalidate(lowStockCountProvider);
+          ref.invalidate(expiryStockProvider);
           ref.invalidate(customersWithBalancesProvider);
         },
         child: ListView(
@@ -186,6 +188,11 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
 
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                  AppSpacing.page, AppSpacing.md, AppSpacing.page, 0),
+              child: ExpiryBanner(),
+            ),
             if (lowStock > 0) ...[
               const SizedBox(height: AppSpacing.md),
               Padding(
@@ -435,24 +442,14 @@ class _Hero extends ConsumerWidget {
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.25),
-                  ),
-                ),
+              ClipRRect(
+                borderRadius: AppRadius.md,
                 child: Image.asset(
                   'assets/branding/app_logo.png',
-                  width: 32,
-                  height: 32,
-                  errorBuilder: (_, __, ___) => const Icon(
-                    Icons.storefront,
-                    color: Colors.white,
-                    size: 26,
-                  ),
+                  width: 64,
+                  height: 64,
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
                 ),
               ),
             ],

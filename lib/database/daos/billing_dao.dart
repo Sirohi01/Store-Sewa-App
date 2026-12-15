@@ -116,6 +116,14 @@ class BillingDao extends DatabaseAccessor<AppDatabase> with _$BillingDaoMixin {
         ..orderBy([(i) => OrderingTerm(expression: i.position)]))
       .get();
 
+  Future<DbBill?> findById(String id) =>
+      (select(bills)..where((b) => b.id.equals(id))).getSingleOrNull();
+
+  Future<List<DbBill>> activeReturnsFor(String billId) => (select(bills)
+        ..where(
+            (b) => b.returnOfBillId.equals(billId) & b.isVoided.equals(false)))
+      .get();
+
   Future<DbBill?> findByNumber(String billNumber) =>
       (select(bills)..where((b) => b.billNumber.equals(billNumber)))
           .getSingleOrNull();

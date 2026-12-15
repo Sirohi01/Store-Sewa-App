@@ -7,16 +7,12 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
 import '../../../core/utils/decimal_x.dart';
-import '../../calculator/presentation/calculator_controller.dart';
 import '../data/report_repository.dart';
 import '../domain/report_service.dart';
 import '../../../core/widgets/app_widgets.dart';
 
 final reportRepositoryProvider = Provider<ReportRepository>(
-  (ref) => ReportRepository(
-    ref.watch(databaseProvider),
-    registry: ref.watch(unitRegistryProvider),
-  ),
+  (ref) => ReportRepository(ref.watch(databaseProvider)),
 );
 
 final selectedRangeProvider =
@@ -268,7 +264,9 @@ class _ReportBody extends StatelessWidget {
             ],
           ),
         ),
-        if (bundle.estimatedMargin.knownRevenue > Decimal.zero) ...[
+        if (bundle.estimatedMargin.knownRevenue != Decimal.zero ||
+            bundle.estimatedMargin.knownCost != Decimal.zero ||
+            bundle.estimatedMargin.hasUnknownRevenue) ...[
           const SizedBox(height: AppSpacing.lg),
           AppCard(
             padding: const EdgeInsets.all(AppSpacing.lg),
@@ -279,31 +277,34 @@ class _ReportBody extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      s.estimatedProfit,
+                      s.grossMargin,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    Text(
-                      '₹${Dec.moneyString(bundle.estimatedMargin.margin)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 18,
-                        color: bundle.estimatedMargin.margin >= Decimal.zero
-                            ? context.tone.content(AppTone.success)
-                            : context.tone.content(AppTone.danger),
+                    if (bundle.estimatedMargin.knownRevenue != Decimal.zero ||
+                        bundle.estimatedMargin.knownCost != Decimal.zero)
+                      Text(
+                        '₹${Dec.moneyString(bundle.estimatedMargin.margin)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
+                          color: bundle.estimatedMargin.margin >= Decimal.zero
+                              ? context.tone.content(AppTone.success)
+                              : context.tone.content(AppTone.danger),
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                Text(
-                  s.marginOfRevenue(
-                    bundle.estimatedMargin.marginPercent.toStringAsFixed(1),
+                if (bundle.estimatedMargin.knownRevenue > Decimal.zero)
+                  Text(
+                    s.marginOfRevenue(
+                      bundle.estimatedMargin.marginPercent.toStringAsFixed(1),
+                    ),
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  s.estimatedProfitHint,
+                  s.historicalMarginHint,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (bundle.estimatedMargin.hasUnknownRevenue) ...[

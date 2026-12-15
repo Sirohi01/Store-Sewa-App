@@ -32,7 +32,7 @@ dependencies:
   archive: ^3.6.1
   crypto: ^3.0.3
   share_plus: ^10.0.2
-  file_picker: ^8.1.2
+  file_picker: ^10.3.3
   mobile_scanner: ^6.0.11
   barcode: ^2.2.9
   pdf: ^3.11.3
@@ -44,6 +44,7 @@ dependencies:
   permission_handler: 11.3.1
   print_bluetooth_thermal: ^1.2.1
   esc_pos_utils_plus: ^2.0.4
+  image: ^4.3.0
 
 dev_dependencies:
   flutter_test:
@@ -63,3 +64,8 @@ flutter_launcher_icons:
   ios: false
   image_path: "assets/branding/app_icon.png"
   min_sdk_android: 23
+  web:
+    generate: true
+    image_path: "assets/branding/app_icon.png"
+    background_color: "#103E34"
+    theme_color: "#103E34"

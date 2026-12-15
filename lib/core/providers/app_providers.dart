@@ -55,6 +55,7 @@ class SettingsState {
     required this.lowStockAlertsEnabled,
     required this.backupReminderEnabled,
     required this.khataReminderEnabled,
+    required this.expiryAlertsEnabled,
   });
 
   final Locale locale;
@@ -70,6 +71,7 @@ class SettingsState {
   final bool lowStockAlertsEnabled;
   final bool backupReminderEnabled;
   final bool khataReminderEnabled;
+  final bool expiryAlertsEnabled;
 }
 
 final settingsProvider =
@@ -99,6 +101,7 @@ class SettingsController extends Notifier<SettingsState> {
         lowStockAlertsEnabled: _prefs.lowStockAlertsEnabled,
         backupReminderEnabled: _prefs.backupReminderEnabled,
         khataReminderEnabled: _prefs.khataReminderEnabled,
+        expiryAlertsEnabled: _prefs.expiryAlertsEnabled,
       );
 
   Future<void> setLanguage(String tag) async {
@@ -163,6 +166,11 @@ class SettingsController extends Notifier<SettingsState> {
     state = _copy(khataReminderEnabled: v);
   }
 
+  Future<void> setExpiryAlertsEnabled(bool enabled) async {
+    await _prefs.setExpiryAlertsEnabled(enabled);
+    state = _copy(expiryAlertsEnabled: enabled);
+  }
+
   SettingsState _copy({
     Locale? locale,
     ThemeMode? themeMode,
@@ -177,6 +185,7 @@ class SettingsController extends Notifier<SettingsState> {
     bool? lowStockAlertsEnabled,
     bool? backupReminderEnabled,
     bool? khataReminderEnabled,
+    bool? expiryAlertsEnabled,
   }) =>
       SettingsState(
         locale: locale ?? state.locale,
@@ -195,6 +204,7 @@ class SettingsController extends Notifier<SettingsState> {
             backupReminderEnabled ?? state.backupReminderEnabled,
         khataReminderEnabled:
             khataReminderEnabled ?? state.khataReminderEnabled,
+        expiryAlertsEnabled: expiryAlertsEnabled ?? state.expiryAlertsEnabled,
       );
 
   static Locale _parseLocale(String tag) => Locale(tag);

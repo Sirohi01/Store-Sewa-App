@@ -11,12 +11,16 @@ import '../../../core/utils/decimal_x.dart';
 import '../../../database/app_database.dart';
 import '../../calculator/domain/business_calculators.dart';
 import '../../inventory/domain/inventory_service.dart';
+import '../domain/report_service.dart';
 import 'reports_screen.dart';
 import '../../../core/widgets/app_widgets.dart';
 
 /// Notes and coins in circulation, largest first — the order a drawer is
 /// actually counted in.
 const denominations = [500, 200, 100, 50, 20, 10, 5, 2, 1];
+
+final cashClosingReportProvider = FutureProvider.autoDispose(
+    (ref) => ref.watch(reportRepositoryProvider).bundle(ReportRange.today()));
 
 class CashClosingScreen extends ConsumerStatefulWidget {
   const CashClosingScreen({super.key});
@@ -84,7 +88,7 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final async = ref.watch(reportBundleProvider);
+    final async = ref.watch(cashClosingReportProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(s.cashClosing)),
@@ -97,11 +101,11 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
             // has not been paid yet, so including either would guarantee a
             // shortfall every single evening.
             final summary = bundle.summary;
-            final cashRefunds = Decimal.zero;
+            final cashRefunds = summary.cashRefunds ?? Decimal.zero;
 
             final closing = CashClosing(
               openingCash: Dec.tryParse(_opening.text) ?? Decimal.zero,
-              cashSales: summary.cashSales,
+              cashSales: summary.cashSales + cashRefunds,
               cashExpenses: summary.expenses,
               cashRefunds: cashRefunds,
               actualCash: _calc.denominationTotal(_counts),
@@ -125,7 +129,7 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
                   padding: EdgeInsets.zero,
                   child: Column(
                     children: [
-                      _Row(label: s.cashSales, value: summary.cashSales),
+                      _Row(label: s.cashSales, value: closing.cashSales),
                       const Divider(height: 1),
                       _Row(
                         label: s.cashExpenses,
@@ -133,6 +137,13 @@ class _CashClosingScreenState extends ConsumerState<CashClosingScreen> {
                         negative: true,
                       ),
                       const Divider(height: 1),
+                      if (cashRefunds > Decimal.zero) ...[
+                        _Row(
+                            label: s.cashRefunds,
+                            value: cashRefunds,
+                            negative: true),
+                        const Divider(height: 1),
+                      ],
                       _Row(
                         label: s.expectedInDrawer,
                         value: closing.expectedCash,

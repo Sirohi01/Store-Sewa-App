@@ -1,5 +1,6 @@
 import '../../../core/utils/decimal_x.dart';
 import '../../../database/app_database.dart';
+import '../../billing/data/bill_payment.dart';
 import 'csv_service.dart';
 
 /// Builds CSV files for every table a shopkeeper might want outside the app —
@@ -65,6 +66,9 @@ class ExportService {
         'gst',
         'total',
         'voided',
+        'cash_amount',
+        'upi_amount',
+        'khata_amount',
       ],
       for (final b in bills)
         [
@@ -78,6 +82,9 @@ class ExportService {
           // Voided bills are exported and flagged rather than hidden, so the
           // file reconciles against the bill numbers, which have no gaps.
           b.isVoided ? 'yes' : 'no',
+          Dec.moneyString(b.payment.cash),
+          Dec.moneyString(b.payment.upi),
+          Dec.moneyString(b.payment.khata),
         ],
     ]);
   }

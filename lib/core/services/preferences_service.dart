@@ -96,6 +96,9 @@ class PreferencesService {
   String? get shopPhone => _prefs.getString('shop.phone');
   String? get shopAddress => _prefs.getString('shop.address');
   String? get upiId => _prefs.getString('shop.upi');
+  Future<void> setUpiId(String value) => value.trim().isEmpty
+      ? _prefs.remove('shop.upi')
+      : _prefs.setString('shop.upi', value.trim());
 
   Future<void> saveShop({
     required String name,
@@ -129,6 +132,10 @@ class PreferencesService {
       _prefs.setBool(_kBiometricEnabled, v);
 
   // --- Reminders ---
+  bool get expiryAlertsEnabled => _prefs.getBool('pref.expiryAlerts') ?? true;
+  Future<void> setExpiryAlertsEnabled(bool enabled) =>
+      _prefs.setBool('pref.expiryAlerts', enabled);
+
   bool get lowStockAlertsEnabled =>
       _prefs.getBool(_kLowStockAlertsEnabled) ?? true;
   Future<void> setLowStockAlertsEnabled(bool v) =>

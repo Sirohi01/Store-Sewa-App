@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../billing/presentation/cart_screen.dart';
 import '../../khata/presentation/khata_screen.dart';
+import '../../inventory/presentation/expiry_banner.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/providers/reminder_checks.dart';
 import '../../products/presentation/product_list_screen.dart';
@@ -23,11 +24,27 @@ class MainShell extends ConsumerStatefulWidget {
 
 class _MainShellState extends ConsumerState<MainShell> {
   int _index = 0;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () {
+      ref.invalidate(expiryStockProvider);
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     ref.watch(reminderCheckProvider);
+    ref.watch(expiryReminderProvider);
 
     // Simple Mode replaces the whole shell, not just the home tab. Leaving the
     // five-tab bar underneath would defeat the point of the mode.

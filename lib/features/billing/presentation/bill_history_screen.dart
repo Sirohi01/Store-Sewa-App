@@ -1,11 +1,8 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:printing/printing.dart';
 
 import '../../../core/localization/app_strings.dart';
-import '../../../core/services/pdf_service.dart';
-import '../../../core/services/thermal_print_service.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/decimal_x.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -13,6 +10,7 @@ import '../../../database/app_database.dart';
 import '../../../core/providers/app_providers.dart';
 import 'cart_controller.dart';
 import 'held_and_returns_screen.dart';
+import 'receipt_actions.dart';
 import 'payment_screen.dart';
 
 final billHistoryProvider = StreamProvider<List<DbBill>>(
@@ -182,7 +180,7 @@ class BillHistoryScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (bill.changeGiven != null) ...[
+              if (bill.changeGiven != null && bill.amountReceived != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   s.receivedChangeText(
@@ -193,11 +191,7 @@ class BillHistoryScreen extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: AppSpacing.md),
-              OutlinedButton.icon(
-                onPressed: () => _printReceipt(ctx, ref, bill, items),
-                icon: const Icon(Icons.print_outlined),
-                label: Text(s.printOrShareReceipt),
-              ),
+              ReceiptActions(bill: bill, items: items),
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: [
@@ -231,132 +225,6 @@ class BillHistoryScreen extends ConsumerWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Future<void> _printReceipt(
-    BuildContext ctx,
-    WidgetRef ref,
-    DbBill bill,
-    List<DbBillItem> items,
-  ) async {
-    final s = ctx.s;
-    final prefs = ref.read(preferencesProvider);
-    final bytes = await const PdfService().buildBillReceipt(
-      s: s,
-      shopName: prefs.shopName ?? s.appName,
-      shopPhone: prefs.shopPhone,
-      shopAddress: prefs.shopAddress,
-      bill: bill,
-      items: items,
-    );
-
-    if (!ctx.mounted) return;
-    final hasThermalPrinter = prefs.thermalPrinterMac != null;
-
-    await showModalBottomSheet<void>(
-      context: ctx,
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(sheetCtx);
-                        Printing.layoutPdf(onLayout: (_) async => bytes);
-                      },
-                      icon: const Icon(Icons.print_outlined),
-                      label: Text(s.printLabel),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(sheetCtx);
-                        Printing.sharePdf(
-                          bytes: bytes,
-                          filename: '${bill.billNumber}.pdf',
-                        );
-                      },
-                      icon: const Icon(Icons.share_outlined),
-                      label: Text(s.shareLabel),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.pop(sheetCtx);
-                  if (hasThermalPrinter) {
-                    _printViaBluetooth(ctx, ref, bill, items);
-                  } else {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(s.noPrinterSetUp)),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.bluetooth),
-                label: Text(s.printViaBluetooth),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _printViaBluetooth(
-    BuildContext ctx,
-    WidgetRef ref,
-    DbBill bill,
-    List<DbBillItem> items,
-  ) async {
-    final s = ctx.s;
-    final prefs = ref.read(preferencesProvider);
-    final mac = prefs.thermalPrinterMac;
-    if (mac == null) return;
-
-    const printer = ThermalPrintService();
-    final granted = await printer.requestPermissions();
-    if (!granted) {
-      if (!ctx.mounted) return;
-      ScaffoldMessenger.of(ctx).showSnackBar(
-        SnackBar(content: Text(s.bluetoothPermissionNeeded)),
-      );
-      return;
-    }
-
-    if (!ctx.mounted) return;
-    ScaffoldMessenger.of(ctx).showSnackBar(
-      SnackBar(content: Text(s.connectingToPrinter)),
-    );
-
-    var ok = await printer.isConnected;
-    if (!ok) ok = await printer.connect(mac);
-
-    if (ok) {
-      ok = await printer.printReceipt(
-        s: s,
-        shopName: prefs.shopName ?? s.appName,
-        shopPhone: prefs.shopPhone,
-        shopAddress: prefs.shopAddress,
-        bill: bill,
-        items: items,
-      );
-    }
-
-    if (!ctx.mounted) return;
-    ScaffoldMessenger.of(ctx).showSnackBar(
-      SnackBar(
-        content: Text(ok ? s.printedSuccessfully : s.printerPrintFailed),
       ),
     );
   }

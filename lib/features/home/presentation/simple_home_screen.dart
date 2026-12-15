@@ -8,6 +8,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_tones.dart';
 import '../../billing/presentation/cart_screen.dart';
 import '../../calculator/presentation/quick_calculator_screen.dart';
+import '../../inventory/presentation/expiry_banner.dart';
 import '../../khata/presentation/khata_screen.dart';
 import '../../products/presentation/product_list_screen.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -60,6 +61,16 @@ class SimpleHomeScreen extends ConsumerWidget {
               ),
               child: Row(
                 children: [
+                  ClipRRect(
+                    borderRadius: AppRadius.md,
+                    child: Image.asset(
+                      'assets/branding/app_logo.png',
+                      width: 56,
+                      height: 56,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Text(
                       settings.shopName.isEmpty ? s.appName : settings.shopName,
@@ -75,6 +86,11 @@ class SimpleHomeScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                  AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
+              child: ExpiryBanner(),
             ),
             Expanded(
               child: LayoutBuilder(

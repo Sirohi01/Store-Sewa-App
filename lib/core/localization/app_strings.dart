@@ -29,6 +29,59 @@ class AppStrings {
   /// would just add indirection.
   String pick(String hindi, String english) => _hi ? hindi : english;
 
+  String get cashRefunds => pick('नकद वापसी', 'Cash refunds');
+  String get close => pick('बंद करें', 'Close');
+  String get enterPositiveQuantity =>
+      pick('शून्य से अधिक मात्रा डालें', 'Enter a quantity greater than zero');
+  String get splitPayment => pick('मिला-जुला भुगतान', 'Split');
+  String get splitPaymentHint => pick(
+        'नकद और UPI रकम भरें। बची हुई रकम खाते में जाएगी। दो या अधिक तरीके चुनें।',
+        'Enter the cash and UPI amounts. The remainder goes to khata. Use at least two methods.',
+      );
+  String get shopUpiId => pick('दुकान की UPI आईडी', 'Shop UPI ID');
+  String get invalidUpiId =>
+      pick('मान्य UPI आईडी डालें', 'Enter a valid UPI ID');
+  String get upiQr => pick('UPI QR दिखाएँ', 'Show UPI QR');
+  String get upiConfirmed => pick('UPI भुगतान मिल गया', 'UPI payment received');
+  String get upiManualHint => pick(
+        'बिल सेव करने से पहले अपने UPI ऐप में भुगतान जाँचें।',
+        'Check the payment in your UPI app before saving the bill.',
+      );
+  String get saleCompleted => pick('बिल सेव हो गया', 'Bill saved');
+  String get newBill => pick('नया बिल', 'New bill');
+  String get receiptActionFailed => pick(
+        'रसीद तैयार नहीं हो सकी। फिर कोशिश करें।',
+        'Could not prepare the receipt. Try again.',
+      );
+  String get savedReceiptUnavailable => pick(
+        'बिल सेव है। रसीद बिल हिस्ट्री से खोलें।',
+        'Bill saved. Open its receipt from Bill History.',
+      );
+  String get expiringStock =>
+      pick('जल्द एक्सपायर होने वाला स्टॉक', 'Expiring stock');
+  String get expiryAlerts => pick('एक्सपायरी अलर्ट', 'Expiry alerts');
+  String get expiryAlertsHint => pick(
+        'बैच की एक्सपायरी से 30 और 7 दिन पहले याद दिलाएँ।',
+        'Get reminders 30 and 7 days before a batch expires.',
+      );
+  String expiryWindow(int count, int days) =>
+      pick('$days दिनों में $count बैच', '$count within $days days');
+  String expiredBatches(int count) => pick('$count एक्सपायर', '$count expired');
+  String expiryNotification(int count, int days) => pick(
+        '$count बैच $days दिन में एक्सपायर होंगे।',
+        '$count ${count == 1 ? 'batch expires' : 'batches expire'} in $days days.',
+      );
+  String get removeBatch => pick('बैच हटाएँ', 'Remove batch');
+  String get removeBatchHint => pick(
+        'इस बैच को एक्सपायरी सूची से हटाएँ?',
+        'Remove this batch from the expiry list?',
+      );
+  String get grossMargin => pick('सकल मार्जिन', 'Gross margin');
+  String get historicalMarginHint => pick(
+        'बिक्री के समय की लागत पर आधारित, GST और खर्च से पहले।',
+        'Uses the cost at sale and revenue excluding GST, before expenses.',
+      );
+
   // --- Branding ---
   String get appName => _t('appName');
   String get tagline => _t('tagline');
@@ -503,6 +556,7 @@ class AppStrings {
   }
 
   String paymentMethodLabel(String raw) => switch (raw) {
+        'split' => splitPayment,
         'cash' => cash,
         'upi' => upi,
         'khata' => khata,
@@ -557,8 +611,8 @@ class AppStrings {
   String marginOfRevenue(String percent) =>
       pick('$percent% मार्जिन', '$percent% margin');
   String unknownCostHint(String amount) => pick(
-        '₹$amount की बिक्री की खरीद कीमत दर्ज नहीं है',
-        '₹$amount in sales has no purchase price on file',
+        '₹$amount की बिक्री या वापसी की लागत सेव नहीं है। यह रकम मार्जिन में शामिल नहीं है।',
+        '₹$amount in sales or returns has no recorded cost and is excluded from the margin.',
       );
   // --- Supplier ledger ---
   String get supplierLedgerTitle => _t('supplierLedgerTitle');

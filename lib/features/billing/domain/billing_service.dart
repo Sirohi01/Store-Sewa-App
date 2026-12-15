@@ -3,7 +3,70 @@ import 'package:decimal/decimal.dart';
 import '../../../core/utils/decimal_x.dart';
 import '../../calculator/domain/units.dart';
 
-enum PaymentMethod { cash, upi, khata, other }
+enum PaymentMethod { cash, upi, khata, other, split }
+
+class PaymentAllocation {
+  PaymentAllocation({Decimal? cash, Decimal? upi, Decimal? khata})
+      : cash = cash ?? Decimal.zero,
+        upi = upi ?? Decimal.zero,
+        khata = khata ?? Decimal.zero;
+
+  factory PaymentAllocation.single(PaymentMethod method, Decimal total) =>
+      PaymentAllocation(
+        cash: method == PaymentMethod.cash ? total : null,
+        upi: method == PaymentMethod.upi ? total : null,
+        khata: method == PaymentMethod.khata ? total : null,
+      );
+
+  final Decimal cash;
+  final Decimal upi;
+  final Decimal khata;
+
+  Decimal get total => cash + upi + khata;
+
+  Iterable<(PaymentMethod, Decimal)> get parts sync* {
+    if (cash != Decimal.zero) yield (PaymentMethod.cash, cash);
+    if (upi != Decimal.zero) yield (PaymentMethod.upi, upi);
+    if (khata != Decimal.zero) yield (PaymentMethod.khata, khata);
+  }
+
+  bool isValidSplitFor(Decimal billTotal) {
+    final amounts = [cash, upi, khata];
+    return total == billTotal &&
+        amounts.every((amount) =>
+            amount >= Decimal.zero && amount == Dec.money(amount)) &&
+        amounts.where((amount) => amount > Decimal.zero).length >= 2;
+  }
+
+  PaymentAllocation operator +(PaymentAllocation other) => PaymentAllocation(
+        cash: cash + other.cash,
+        upi: upi + other.upi,
+        khata: khata + other.khata,
+      );
+
+  PaymentAllocation operator -() =>
+      PaymentAllocation(cash: -cash, upi: -upi, khata: -khata);
+
+  /// Allocate against the remaining balances so repeated partial refunds
+  /// cannot overdraw a tender or leave rounding residue on a full refund.
+  PaymentAllocation refund(Decimal amount) {
+    if (amount == Decimal.zero || total == Decimal.zero) {
+      return PaymentAllocation();
+    }
+    if (amount == total) return -this;
+    final cashRefund = Dec.money(Dec.div(amount * cash, total));
+    final rest = amount - cashRefund;
+    final nonCash = upi + khata;
+    final upiRefund = nonCash == Decimal.zero
+        ? Decimal.zero
+        : Dec.money(Dec.div(rest * upi, nonCash));
+    return PaymentAllocation(
+      cash: -cashRefund,
+      upi: -upiRefund,
+      khata: -(rest - upiRefund),
+    );
+  }
+}
 
 enum GstMode { none, exclusive, inclusive }
 

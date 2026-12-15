@@ -77,12 +77,14 @@ class SaleRecord {
     required this.paymentMethod,
     required this.occurredAt,
     this.isVoided = false,
+    this.payment,
   });
 
   final Decimal total;
   final PaymentMethod paymentMethod;
   final DateTime occurredAt;
   final bool isVoided;
+  final PaymentAllocation? payment;
 }
 
 class SoldItemRecord {
@@ -93,6 +95,7 @@ class SoldItemRecord {
     required this.lineTotal,
     required this.occurredAt,
     this.costTotal,
+    this.taxableRevenue,
   });
 
   final String? productId;
@@ -101,11 +104,9 @@ class SoldItemRecord {
   final Decimal lineTotal;
   final DateTime occurredAt;
 
-  /// What this line cost at the product's *current* purchase price, or null
-  /// if the product has never had one set (or was deleted since). Historical
-  /// cost at the time of sale isn't recorded, so this is an estimate, not a
-  /// ledger figure.
+  /// Cost captured at checkout. Older sales may have no recorded cost.
   final Decimal? costTotal;
+  final Decimal? taxableRevenue;
 }
 
 class ExpenseRecord {
@@ -126,6 +127,7 @@ class SalesSummary {
     required this.totalSales,
     required this.billCount,
     required this.cashSales,
+    this.cashRefunds,
     required this.upiSales,
     required this.khataSales,
     required this.otherSales,
@@ -137,6 +139,7 @@ class SalesSummary {
   final Decimal totalSales;
   final int billCount;
   final Decimal cashSales;
+  final Decimal? cashRefunds;
   final Decimal upiSales;
   final Decimal khataSales;
   final Decimal otherSales;
@@ -178,10 +181,8 @@ class HourlyPoint {
   final Decimal value;
 }
 
-/// Revenue and cost only for items whose product has a known current
-/// purchase price. [unknownRevenue] is what got left out, so the UI can say
-/// plainly how much of the bill this estimate actually covers instead of
-/// silently understating cost for anything without a price on file.
+/// Revenue and cost for items with captured cost. [unknownRevenue] tracks
+/// the sales value excluded from the margin.
 class EstimatedMargin {
   const EstimatedMargin({
     required this.knownRevenue,
@@ -233,6 +234,7 @@ class ReportService {
   }) {
     var total = Decimal.zero;
     var cash = Decimal.zero;
+    var cashRefunds = Decimal.zero;
     var upi = Decimal.zero;
     var khata = Decimal.zero;
     var other = Decimal.zero;
@@ -246,16 +248,13 @@ class ReportService {
       total += s.total;
       count++;
 
-      switch (s.paymentMethod) {
-        case PaymentMethod.cash:
-          cash += s.total;
-        case PaymentMethod.upi:
-          upi += s.total;
-        case PaymentMethod.khata:
-          khata += s.total;
-        case PaymentMethod.other:
-          other += s.total;
-      }
+      final payment =
+          s.payment ?? PaymentAllocation.single(s.paymentMethod, s.total);
+      cash += payment.cash;
+      upi += payment.upi;
+      khata += payment.khata;
+      other += s.total - payment.total;
+      if (payment.cash < Decimal.zero) cashRefunds -= payment.cash;
     }
 
     var expenseTotal = Decimal.zero;
@@ -268,6 +267,7 @@ class ReportService {
       totalSales: Dec.money(total),
       billCount: count,
       cashSales: Dec.money(cash),
+      cashRefunds: cashRefunds,
       upiSales: Dec.money(upi),
       khataSales: Dec.money(khata),
       otherSales: Dec.money(other),
@@ -380,11 +380,7 @@ class ReportService {
     ];
   }
 
-  /// Revenue/cost margin using each product's *current* purchase price.
-  ///
-  /// Not a true historical margin — the cost at the time of sale isn't
-  /// stored — so this is deliberately reported alongside how much revenue
-  /// it actually covers, the same honesty [SalesSummary.netCashFlow] uses.
+  /// Gross margin based on the cost captured at checkout.
   EstimatedMargin estimatedMargin(
     List<SoldItemRecord> items,
     ReportRange range,
@@ -397,9 +393,9 @@ class ReportService {
       if (!range.contains(item.occurredAt)) continue;
       final cost = item.costTotal;
       if (cost == null) {
-        unknownRevenue += item.lineTotal;
+        unknownRevenue += (item.taxableRevenue ?? item.lineTotal).abs();
       } else {
-        knownRevenue += item.lineTotal;
+        knownRevenue += item.taxableRevenue ?? item.lineTotal;
         knownCost += cost;
       }
     }

@@ -19,6 +19,7 @@ import '../../reports/presentation/cash_closing_screen.dart';
 import '../../reports/presentation/reports_screen.dart';
 import '../../customer_corner/presentation/customer_corner_screen.dart';
 import '../../security/presentation/set_pin_screen.dart';
+import '../../billing/presentation/upi_qr.dart';
 import 'printer_settings_screen.dart';
 
 /// Only settings that are wired to real behaviour appear here. Sections from
@@ -310,6 +311,14 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const Divider(height: 1),
                   SwitchListTile(
+                    secondary: const Icon(Icons.event_busy_outlined),
+                    title: Text(s.expiryAlerts),
+                    subtitle: Text(s.expiryAlertsHint),
+                    value: settings.expiryAlertsEnabled,
+                    onChanged: controller.setExpiryAlertsEnabled,
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
                     secondary: const Icon(Icons.backup_outlined),
                     title: Text(s.backupReminder),
                     subtitle: Text(s.backupReminderHint),
@@ -318,6 +327,18 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
+            AppListRow(
+              icon: Icons.qr_code_2,
+              title: s.shopUpiId,
+              subtitle: ref.watch(preferencesProvider).upiId ?? '',
+              onTap: () async {
+                if (await editUpiId(context, ref.read(preferencesProvider)) !=
+                        null &&
+                    context.mounted) {
+                  ref.invalidate(settingsProvider);
+                }
+              },
             ),
             _Section(title: s.printingSection),
             AppCard(
